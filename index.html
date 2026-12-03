@@ -122,9 +122,41 @@ body.training.touch #trainBar{margin-top:34px}
 .vault.shake{animation:vshake .35s}
 @keyframes vshake{25%{transform:translateX(-8px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
 @media(prefers-reduced-motion:reduce){.vault.shake{animation:none}}
+.auth-screen{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,8,14,.96);backdrop-filter:blur(10px)}
+.auth-card{width:min(100%,420px);background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:24px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.45)}
+.auth-card h2{font-family:var(--display);font-size:28px;margin:0 0 6px}
+.auth-card p{color:var(--mute);margin:0 0 18px}
+.auth-card form{display:flex;flex-direction:column;gap:10px}
+.auth-card input{width:100%;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:11px 12px;font:inherit}
+.auth-card input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.auth-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.auth-card button{border-radius:5px;padding:10px 12px;font:700 14px var(--display);cursor:pointer}
+.auth-card .primary{background:var(--accent);color:#17120a;border:0}
+.auth-card .secondary{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.auth-card .guest{width:100%;margin-top:10px;background:var(--panel2);color:var(--fg);border:1px solid var(--line)}
+.auth-message{min-height:20px;margin-top:12px!important;font-weight:700;color:var(--accent)!important}
+.auth-message.error{color:var(--p1)!important}
+.auth-user{font-size:12px;color:var(--mute);margin-left:auto}
 </style>
 
-<div class="wrap">
+<section id="authScreen" class="auth-screen" aria-label="Inicio de sesión">
+  <div class="auth-card">
+    <h2>Smash de Criaturas</h2>
+    <p>Inicia sesión para guardar tu actividad o entra como invitado.</p>
+    <form id="authForm">
+      <label><input id="authEmail" type="email" autocomplete="email" placeholder="Correo electrónico" required></label>
+      <label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Contraseña" required></label>
+      <div class="auth-actions">
+        <button type="submit" class="primary">Entrar</button>
+        <button type="button" id="authSignUp" class="secondary">Crear cuenta</button>
+      </div>
+    </form>
+    <button type="button" id="authGuest" class="guest">Continuar como invitado</button>
+    <p id="authMessage" class="auth-message" role="status"></p>
+  </div>
+</section>
+
+<div class="wrap" id="app" hidden>
   <header>
     <h1>Smash de Criaturas</h1>
     <p>Combate de plataformas para 1 o 2 jugadores. 20 criaturas originales, cada una con 4 skins y cada skin con su propio efecto especial. Modos Versus, Relevo, Supervivencia, Boss Rush, Vóley y Entrenamiento, con editor de escenarios, trampas, sobrecarga ULTRA, pegatinas, amuletos, modificadores, objetos locos, burlas, agarre al borde, escudo y voltereta de esquiva.</p>
@@ -1971,9 +2003,9 @@ requestAnimationFrame(frame);
 
 </script>
 
-</body> 
+</body>
 
- <script type="module">
+<script type="module">
   import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
   const supabase = createClient(
@@ -1981,7 +2013,25 @@ requestAnimationFrame(frame);
     'sb_publishable_G6yXqhqq3fOjd1AxhCzdxA_PVaTe0vs'
   )
 
-   window.registrarLog = async (evento, detalle) => {
+  const authScreen = document.querySelector('#authScreen')
+  const app = document.querySelector('#app')
+  const authForm = document.querySelector('#authForm')
+  const authEmail = document.querySelector('#authEmail')
+  const authPassword = document.querySelector('#authPassword')
+  const authMessage = document.querySelector('#authMessage')
+
+  const showApp = (tipo, email = '') => {
+    authScreen.hidden = true
+    app.hidden = false
+    window.currentLogin = { tipo, email }
+  }
+
+  const setAuthMessage = (message, error = false) => {
+    authMessage.textContent = message
+    authMessage.classList.toggle('error', error)
+  }
+
+  window.registrarLog = async (evento, detalle) => {
      try {
        const { error } = await supabase.from('logs').insert({
          evento,
@@ -1998,8 +2048,58 @@ requestAnimationFrame(frame);
      }
   }
 
-   window.registrarLog('conexion_navegador', 'Página cargada')
+  authForm.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    setAuthMessage('Iniciando sesión...')
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: authEmail.value.trim(),
+      password: authPassword.value
+    })
+
+    if (error) {
+      setAuthMessage('No se pudo iniciar sesión: ' + error.message, true)
+      return
+    }
+
+    showApp('cuenta', data.user?.email || authEmail.value.trim())
+    window.registrarLog('conexion_cuenta', 'Inicio de sesión con cuenta')
+  })
+
+  document.querySelector('#authSignUp').addEventListener('click', async () => {
+    if (!authEmail.value.trim() || !authPassword.value) {
+      setAuthMessage('Escribe correo y contraseña para crear una cuenta.', true)
+      return
+    }
+
+    setAuthMessage('Creando cuenta...')
+    const { data, error } = await supabase.auth.signUp({
+      email: authEmail.value.trim(),
+      password: authPassword.value
+    })
+
+    if (error) {
+      setAuthMessage('No se pudo crear la cuenta: ' + error.message, true)
+      return
+    }
+
+    if (data.session) {
+      showApp('cuenta', data.user?.email || authEmail.value.trim())
+      window.registrarLog('conexion_cuenta', 'Cuenta creada e inicio de sesión')
+    } else {
+      setAuthMessage('Cuenta creada. Revisa tu correo para confirmar el registro.')
+    }
+  })
+
+  document.querySelector('#authGuest').addEventListener('click', () => {
+    showApp('invitado')
+    window.registrarLog('conexion_invitado', 'Entrada como invitado')
+  })
+
+  supabase.auth.getSession().then(({ data }) => {
+    if (data.session) {
+      showApp('cuenta', data.session.user.email || '')
+      window.registrarLog('conexion_cuenta', 'Sesión existente restaurada')
+    }
+  })
 </script>
-
-
- </html>
+</html>
