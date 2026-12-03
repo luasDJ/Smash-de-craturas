@@ -137,6 +137,27 @@ body.training.touch #trainBar{margin-top:34px}
 .auth-message{min-height:20px;margin-top:12px!important;font-weight:700;color:var(--accent)!important}
 .auth-message.error{color:var(--p1)!important}
 .auth-user{font-size:12px;color:var(--mute);margin-left:auto}
+.profile-bar{position:fixed;right:max(14px,env(safe-area-inset-right,0px));top:max(12px,env(safe-area-inset-top,0px));z-index:20}
+#app>header{padding-right:54px}
+.profile-button{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--fg);font-size:20px;cursor:pointer}
+.profile-menu{position:absolute;right:0;top:50px;width:min(280px,calc(100vw - 28px));padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 12px 30px #0008;display:flex;flex-direction:column;gap:8px}
+.profile-menu[hidden]{display:none}
+.profile-menu small{color:var(--mute);overflow-wrap:anywhere}
+.profile-menu button,.shop-buy{background:var(--accent);border:0;border-radius:4px;padding:8px 12px;color:#17120a;font:700 13px var(--body);cursor:pointer}
+.reward-panel{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.reward-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.reward-head h2{font:700 20px var(--display);margin:0}
+.gem-count{font:700 16px var(--display);color:#ffd24a}
+.shop-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--mute)}
+.collection-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:6px}
+.collection-card{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:7px;color:var(--fg);font:600 11px var(--body);text-align:left}
+.collection-card.owned{border-color:var(--accent);color:var(--fg)}
+.collection-card.locked{color:var(--mute)}
+.card.locked{cursor:not-allowed}
+.card.locked canvas{filter:grayscale(1) brightness(.35)}
+.card.locked span{color:var(--mute)}
+.reward-note{min-height:18px;color:var(--mute);font-size:12px}
+.reward-note.error{color:var(--p1)}
 </style>
 
 <section id="authScreen" class="auth-screen" aria-label="Inicio de sesión">
@@ -157,6 +178,14 @@ body.training.touch #trainBar{margin-top:34px}
 </section>
 
 <div class="wrap" id="app" hidden>
+  <div class="profile-bar">
+    <button id="profileButton" class="profile-button" type="button" aria-label="Perfil" aria-expanded="false">👤</button>
+    <div id="profileMenu" class="profile-menu" hidden>
+      <b id="profileEmail">Invitado</b>
+      <small id="profileKind"></small>
+      <button id="signOut" type="button">Cerrar sesión</button>
+    </div>
+  </div>
   <header>
     <h1>Smash de Criaturas</h1>
     <p>Combate de plataformas para 1 o 2 jugadores. 20 criaturas originales, cada una con 4 skins y cada skin con su propio efecto especial. Modos Versus, Relevo, Supervivencia, Boss Rush, Vóley y Entrenamiento, con editor de escenarios, trampas, sobrecarga ULTRA, pegatinas, amuletos, modificadores, objetos locos, burlas, agarre al borde, escudo y voltereta de esquiva.</p>
@@ -191,6 +220,15 @@ body.training.touch #trainBar{margin-top:34px}
       <div><b>Pegatinas</b>: mantén <kbd>V</kbd> (J1) o <kbd>M</kbd> (J2), elige con las teclas de dirección (dos a la vez para las diagonales) y suelta. Con mando, mantén pulsado un stick y apunta con el izquierdo. Con ratón o en el móvil, usa el botón de pegatina. Funcionan en la cuenta atrás, durante el combate y al terminar.</div>
       <div><b>Agarre al borde</b>: si caes junto a una esquina de la plataforma principal, te sujetas. Pulsa salto para saltar, hacia el escenario para trepar, ataque para subir golpeando, o abajo / hacia fuera para soltarte. Máximo 2 agarres antes de volver a pisar suelo.</div>
     </div>
+    <section class="reward-panel" aria-label="Recompensas y tienda">
+      <div class="reward-head"><h2>Tienda y recompensas</h2><span id="gemCount" class="gem-count">💎 — gemas</span></div>
+      <div id="shopRow" class="shop-row">
+        <button id="buyPack" type="button" class="shop-buy">Comprar sobre · 100 💎</button>
+        <span>Gana 30 gemas al terminar una partida. Los sobres pueden contener gemas o personajes.</span>
+      </div>
+      <div id="collectionGrid" class="collection-grid"></div>
+      <div id="rewardNote" class="reward-note" role="status">Cargando colección…</div>
+    </section>
   </section>
 
   <section id="editor" class="wrap" style="gap:10px" hidden>
@@ -685,7 +723,19 @@ function drawLevel(c,st,lv,t){
 
 /* ===================== menu ===================== */
 const sel=[{c:0,s:0},{c:1,s:0}];let mode='vs',mode2='cpu',stageSel=0;
-const team=[[{c:0,s:0},{c:4,s:0},{c:5,s:0}],[{c:1,s:0},{c:9,s:0},{c:19,s:0}]],slot=[0,0],amuSel=['none','none'];
+const team=[[{c:0,s:0},{c:1,s:0},{c:0,s:0}],[{c:1,s:0},{c:0,s:0},{c:1,s:0}]],slot=[0,0],amuSel=['none','none'];
+let ownedCharacters=new Set(['fox','otter']);
+function characterAccessible(d){return d.secret?unlocked:ownedCharacters.has(d.id);}
+function selectableIndices(){return D.reduce((ids,d,i)=>{if(characterAccessible(d))ids.push(i);return ids;},[]);}
+window.rewardsCatalog=D.slice(0,BASE_N).map(({id,name})=>({id,name}));
+window.setUnlockedCharacters=ids=>{
+ ownedCharacters=new Set(['fox','otter',...ids.filter(id=>D.slice(0,BASE_N).some(d=>d.id===id))]);
+ for(let p=0;p<2;p++){
+  if(!characterAccessible(D[sel[p].c]))sel[p]={c:p?1:0,s:0};
+  for(const q of team[p])if(!characterAccessible(D[q.c]))Object.assign(q,{c:p?1:0,s:0});
+  refresh(p,true);
+ }
+};
 function skinOf(i,s){return D[i].skins[s]||D[i].skins[0];}
 function thumb(cv,i,p){const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);c.save();c.translate(64,142);c.scale(1.5,1.5);drawCreature(c,D[i],skinOf(i,sel[p].s),0.5,false);c.restore();}
 function buildPanel(p){
@@ -696,12 +746,12 @@ function buildPanel(p){
  $('team'+p).onclick=e=>{const b=e.target.closest('.slot');if(b){slot[p]=+b.dataset.i;Object.assign(sel[p],team[p][slot[p]]);refresh(p,true);}};
  const g=$('grid'+p);
  D.forEach((d,i)=>{const b=document.createElement('button');b.className='card';b.type='button';b.title=d.name;b.dataset.i=i;b.innerHTML='<canvas width="128" height="152"></canvas><span>'+d.name+'</span>';
-  b.onclick=()=>{sel[p].c=i;refresh(p,false);};(d.secret?$('sec'+p):g).appendChild(b);});
+  b.onclick=()=>{if(!characterAccessible(d)){window.rewards?.notify('Este personaje está bloqueado. Cómpralo con un sobre en la tienda.');return;}sel[p].c=i;refresh(p,false);};(d.secret?$('sec'+p):g).appendChild(b);});
  if(p===1){$('seg1').innerHTML='<button type="button" data-m="cpu">CPU</button><button type="button" data-m="hum">Humano</button><button type="button" data-m="none">Solo</button>';
   $('seg1').onclick=e=>{const m=e.target.dataset.m;if(m){mode2=m;refresh(1,false);}};}
  else $('seg0').innerHTML='<button type="button" class="on">Humano</button>';
  $('skin'+p).onclick=e=>{const b=e.target.closest('.sk');if(b){sel[p].s=+b.dataset.s;refresh(p,true);}};
- $('rnd'+p).onclick=()=>{const r=()=>({c:Math.floor(Math.random()*BASE_N),s:Math.floor(Math.random()*4)});if(mode==='tag'){const ids=D.slice(0,BASE_N).map((d,i)=>i).sort(()=>Math.random()-.5);team[p].forEach((q,i)=>Object.assign(q,r(),{c:ids[i]}));Object.assign(sel[p],team[p][slot[p]]);}else Object.assign(sel[p],r());refresh(p,true);};
+ $('rnd'+p).onclick=()=>{const ids=selectableIndices();const r=()=>({c:ids[Math.floor(Math.random()*ids.length)],s:Math.floor(Math.random()*4)});if(mode==='tag'){team[p].forEach(q=>Object.assign(q,r()));Object.assign(sel[p],team[p][slot[p]]);}else Object.assign(sel[p],r());refresh(p,true);};
 }
 function refresh(p,full){
  if(!D[sel[p].c].skins[sel[p].s]){sel[p].s=0;full=true;}
@@ -711,7 +761,7 @@ function refresh(p,full){
  if(mode==='tag'){Object.assign(team[p][slot[p]],sel[p]);
   te.innerHTML=team[p].map((q,i)=>'<button type="button" class="slot'+(i===slot[p]?' on':'')+'" data-i="'+i+'" aria-label="Puesto '+(i+1)+' del equipo: '+D[q.c].name+'"><canvas width="60" height="72"></canvas><span>'+(i+1)+'. '+D[q.c].name+'</span></button>').join('');
   [...te.children].forEach((b,i)=>{const c=b.firstChild.getContext('2d');c.translate(30,70);c.scale(.9,.9);drawCreature(c,D[team[p][i].c],D[team[p][i].c].skins[team[p][i].s],.5,false);});}
- $('pl'+p).querySelectorAll('.card').forEach(b=>{const i=+b.dataset.i;b.classList.toggle('on',i===sel[p].c);if(full)thumb(b.firstChild,i,p);});
+ $('pl'+p).querySelectorAll('.card').forEach(b=>{const i=+b.dataset.i,d=D[i],available=characterAccessible(d);b.setAttribute('aria-disabled',String(!available));b.classList.toggle('on',i===sel[p].c);b.classList.toggle('locked',!available);b.title=available?d.name:'Personaje bloqueado';b.lastElementChild.textContent=available?d.name:'🔒 ???';if(full)thumb(b.firstChild,i,p);});
  $('skin'+p).innerHTML=d.skins.map((s,i)=>'<button type="button" class="sk'+(i===sel[p].s?' on':'')+'" data-s="'+i+'" title="'+s.n+'"><span class="sw"><i style="background:'+s.c1+'"></i><i style="background:'+s.c2+'"></i><i style="background:'+s.c3+'"></i></span><span class="nm">'+s.n+'</span></button>').join('');
  const bar=v=>'<div class="bar"><i style="width:'+Math.min(100,v*62)+'%"></i></div>';
  $('info'+p).innerHTML='<b>'+d.name+'</b><span class="tag">'+d.type+'</span><p>Especial: <b>'+d.sp.name+'</b> · Ultra: <b>'+d.ult+'</b></p>'+
@@ -832,7 +882,7 @@ function announce(f,prefix){const d=f.def,sk=f.sk,m=sk.mod;
  ftext(480,64,(f.isCPU?'CPU':'J'+(f.p+1))+prefix+d.name+'!',pal(sk,tt).acc,22);ftext(480,90,sk.n+' · '+MODN[m],'#ffffff',13);
  ring(480,100,110,pal(sk,tt).acc,.6,6);spark(480,100,pal(sk,tt).acc,28,360);beep(660,.12,'triangle',.05);beep(990,.18,'triangle',.04);}
 /* Aleatorio Total: otra criatura (nunca la misma) con skin al azar */
-function transform(f){const cur=D.indexOf(f.def),inBase=cur<BASE_N;let ci=Math.floor(Math.random()*(BASE_N-(inBase?1:0)));if(inBase&&ci>=cur)ci++;
+function transform(f){const cur=D.indexOf(f.def),ids=f.isCPU?D.slice(0,BASE_N).map((_,i)=>i):selectableIndices().filter(i=>i<BASE_N),choices=ids.filter(i=>i!==cur),ci=choices[Math.floor(Math.random()*choices.length)]??cur;
  setCreature(f,ci,Math.floor(Math.random()*D[ci].skins.length));announce(f,': ¡ahora eres ');}
 /* Relevo: entra la siguiente criatura del equipo */
 function relay(f){f.ri++;const q=f.roster[f.ri];setCreature(f,q.c,q.s);f.hold=.35;f.inv=2.2;f.ult=Math.max(f.ult,0);announce(f,': ¡relevo! Entra ');}
@@ -875,6 +925,7 @@ function usedSecret(){return fighters.some(f=>f.team===0&&f.def.secret);}
 function loadHS(){try{return +localStorage.getItem('brawl_hs')||0;}catch(e){return 0;}}
 function saveHS(){try{if(!anyMod()&&!usedSecret()&&surv&&surv.score>hiScore){hiScore=surv.score;localStorage.setItem('brawl_hs',String(hiScore));}}catch(e){}}
 function startGame(){
+ if(!testLevel)window.rewards?.beginMatch(mode);
  startLives=+$('lives').value;stageIdx=stageSel===3?Math.floor(Math.random()*ST.length):stageSel;
  rush=null;surv=null;vb=null;TR=null;items=[];itemT=2.2;koFx=[];glass=[];bubbles=[];radial.forEach(r=>r.open=false);stkCd[0]=stkCd[1]=0;
  LV=(testLevel||(mapAllowed()?selectedMap():null))||CLASSIC;if(LV.custom)stageIdx=LV.theme;
@@ -1956,8 +2007,8 @@ function menuPads(){
  const ps=pads();
  ps.slice(0,2).forEach((pd,p)=>{const m=padPrev[p].m||{},b=n=>pd.buttons[n]&&pd.buttons[n].pressed,ax=pd.axes[0]||0;
   const l=ax<-.5||b(14),r=ax>.5||b(15),x=b(2),s=b(9)||b(0);
-  const q=(p===1&&mode2!=='hum')?null:p,N=unlocked?D.length:BASE_N;
-  if(q!==null){if(l&&!m.l){sel[q].c=(sel[q].c+N-1)%N;refresh(q,false);}if(r&&!m.r){sel[q].c=(sel[q].c+1)%N;refresh(q,false);}if(x&&!m.x){sel[q].s=(sel[q].s+1)%D[sel[q].c].skins.length;refresh(q,true);}}
+  const q=(p===1&&mode2!=='hum')?null:p,ids=selectableIndices();
+  if(q!==null){if(l&&!m.l){const at=ids.indexOf(sel[q].c);sel[q].c=ids[(at+ids.length-1)%ids.length];refresh(q,false);}if(r&&!m.r){const at=ids.indexOf(sel[q].c);sel[q].c=ids[(at+1)%ids.length];refresh(q,false);}if(x&&!m.x){sel[q].s=(sel[q].s+1)%D[sel[q].c].skins.length;refresh(q,true);}}
   if(s&&!m.s&&state==='menu')startGame();
   padPrev[p].m={l,r,x,s};});
 }
@@ -1987,6 +2038,7 @@ function frame(ts){
    for(let i=rings.length-1;i>=0;i--){const r=rings[i];r.t+=dt;if(r.t>=r.life)rings.splice(i,1);}
    for(let i=texts.length-1;i>=0;i--){const t=texts[i];t.life-=dt;if(t.life<=0)texts.splice(i,1);}}
   if(state!=='pause')updateCam(dt);
+  if(state==='over')window.rewards?.finishMatch();
   render();
  }
  for(const k in edge)edge[k]=false;touch.e={};
@@ -2019,50 +2071,174 @@ requestAnimationFrame(frame);
   const authEmail = document.querySelector('#authEmail')
   const authPassword = document.querySelector('#authPassword')
   const authMessage = document.querySelector('#authMessage')
-
-  const showApp = (tipo, email = '') => {
-    authScreen.hidden = true
-    app.hidden = false
-    window.currentLogin = { tipo, email }
-  }
+  const rewardNote = document.querySelector('#rewardNote')
+  const gemCount = document.querySelector('#gemCount')
+  const collectionGrid = document.querySelector('#collectionGrid')
+  let matchRequest = null
+  let matchFinished = false
+  let progress = { gems: 0, unlocked_characters: ['fox', 'otter'], completed_matches: 0 }
 
   const setAuthMessage = (message, error = false) => {
     authMessage.textContent = message
     authMessage.classList.toggle('error', error)
   }
 
-  window.registrarLog = async (evento, detalle) => {
-     try {
-       const { error } = await supabase.from('logs').insert({
-         evento,
-         detalle,
-         url: window.location.href,
-         navegador: navigator.userAgent
-       })
-
-       if (error) {
-         console.error('No se pudo guardar el log:', error.message)
-       }
-     } catch (error) {
-       console.error('No se pudo conectar con el registro:', error.message)
-     }
+  const setRewardNote = (message, error = false) => {
+    rewardNote.textContent = message
+    rewardNote.classList.toggle('error', error)
   }
+
+  const renderProgress = (value) => {
+    progress = {
+      gems: Number(value.gems) || 0,
+      unlocked_characters: Array.isArray(value.unlocked_characters) ? value.unlocked_characters : ['fox', 'otter'],
+      completed_matches: Number(value.completed_matches) || 0
+    }
+    gemCount.textContent = `💎 ${progress.gems} gemas · ${progress.completed_matches} partidas`
+    window.setUnlockedCharacters(progress.unlocked_characters)
+    collectionGrid.replaceChildren()
+    for (const character of window.rewardsCatalog) {
+      const card = document.createElement('div')
+      const owned = progress.unlocked_characters.includes(character.id)
+      card.className = `collection-card ${owned ? 'owned' : 'locked'}`
+      card.textContent = `${owned ? '✓' : '🔒'} ${character.name}`
+      collectionGrid.append(card)
+    }
+  }
+
+  const loadProgress = async () => {
+    try {
+      const { data, error } = await supabase.rpc('get_player_progress')
+      if (error) throw error
+      renderProgress(data)
+      setRewardNote('Colección sincronizada con Supabase.')
+      return true
+    } catch (error) {
+      renderProgress({ gems: 0, unlocked_characters: ['fox', 'otter'], completed_matches: 0 })
+      setRewardNote('Prepara la base de recompensas ejecutando supabase/rewards.sql en Supabase.', true)
+      console.error('No se pudo cargar el progreso:', error.message)
+      return false
+    }
+  }
+
+  const showApp = async (user) => {
+    const isGuest = Boolean(user?.is_anonymous)
+    window.currentLogin = { tipo: isGuest ? 'invitado' : 'cuenta', email: user?.email || '' }
+    document.querySelector('#profileEmail').textContent = user?.email || 'Invitado'
+    document.querySelector('#profileKind').textContent = isGuest ? 'Cuenta de invitado sincronizada' : 'Cuenta sincronizada'
+    authScreen.hidden = true
+    app.hidden = false
+    await loadProgress()
+  }
+
+  window.registrarLog = async (evento, detalle) => {
+    try {
+      const { error } = await supabase.from('logs').insert({
+        evento,
+        detalle,
+        url: window.location.href,
+        navegador: navigator.userAgent
+      })
+      if (error) console.error('No se pudo guardar el log:', error.message)
+    } catch (error) {
+      console.error('No se pudo conectar con el registro:', error.message)
+    }
+  }
+
+  const beginMatch = async (mode) => {
+    matchFinished = false
+    matchRequest = null
+    if (mode === 'train') return
+    matchRequest = supabase.rpc('start_reward_match', { match_mode: mode }).then(({ data, error }) => {
+      if (error) throw error
+      return data
+    }).catch((error) => {
+      setRewardNote('No se pudo iniciar el registro de la partida. Revisa la configuración de recompensas.', true)
+      console.error('No se pudo iniciar la partida de recompensas:', error.message)
+      return null
+    })
+  }
+
+  const finishMatch = async () => {
+    if (!matchRequest || matchFinished) return
+    matchFinished = true
+    const matchId = await matchRequest
+    if (!matchId) return
+    try {
+      const { error } = await supabase.rpc('finish_reward_match', { match_id: matchId })
+      if (error) throw error
+      if (await loadProgress()) setRewardNote('¡Partida terminada! Has ganado 30 gemas.')
+    } catch (error) {
+      setRewardNote('La partida terminó, pero no se pudo conceder la recompensa.', true)
+      console.error('No se pudo conceder la recompensa:', error.message)
+    }
+  }
+
+  window.rewards = {
+    beginMatch,
+    finishMatch,
+    notify: (message) => setRewardNote(message)
+  }
+
+  document.querySelector('#buyPack').addEventListener('click', async (event) => {
+    const button = event.currentTarget
+    button.disabled = true
+    setRewardNote('Abriendo sobre…')
+    try {
+      const { data, error } = await supabase.rpc('buy_reward_pack')
+      if (error) throw error
+      renderProgress(data)
+      if (data.type === 'character') {
+        const name = new Map(window.rewardsCatalog.map((character) => [character.id, character.name])).get(data.character_id) || data.character_id
+        setRewardNote(`¡Nuevo personaje desbloqueado: ${name}!`)
+      } else if (data.reason === 'duplicate') {
+        setRewardNote('Personaje repetido: recibiste 50 gemas.')
+      } else {
+        setRewardNote('¡El sobre contenía 50 gemas!')
+      }
+    } catch (error) {
+      setRewardNote(error.message.includes('Not enough gems') ? 'No tienes gemas suficientes para comprar un sobre.' : 'No se pudo abrir el sobre. Revisa la configuración de Supabase.', true)
+      console.error('No se pudo comprar un sobre:', error.message)
+    } finally {
+      button.disabled = false
+    }
+  })
+
+  document.querySelector('#profileButton').addEventListener('click', (event) => {
+    const menu = document.querySelector('#profileMenu')
+    menu.hidden = !menu.hidden
+    event.currentTarget.setAttribute('aria-expanded', String(!menu.hidden))
+  })
+
+  document.querySelector('#signOut').addEventListener('click', async () => {
+    try {
+      const { error } = await supabase.auth.signOut()
+      if (error) throw error
+      app.hidden = true
+      authScreen.hidden = false
+      document.querySelector('#profileMenu').hidden = true
+      document.querySelector('#profileButton').setAttribute('aria-expanded', 'false')
+      setAuthMessage('')
+    } catch (error) {
+      setRewardNote('No se pudo cerrar sesión: ' + error.message, true)
+      return
+    }
+  })
 
   authForm.addEventListener('submit', async (event) => {
     event.preventDefault()
     setAuthMessage('Iniciando sesión...')
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: authEmail.value.trim(),
-      password: authPassword.value
-    })
-
-    if (error) {
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: authEmail.value.trim(),
+        password: authPassword.value
+      })
+      if (error) throw error
+      await showApp(data.user)
+      window.registrarLog('conexion_cuenta', 'Inicio de sesión con cuenta')
+    } catch (error) {
       setAuthMessage('No se pudo iniciar sesión: ' + error.message, true)
-      return
     }
-
-    showApp('cuenta', data.user?.email || authEmail.value.trim())
-    window.registrarLog('conexion_cuenta', 'Inicio de sesión con cuenta')
   })
 
   document.querySelector('#authSignUp').addEventListener('click', async () => {
@@ -2070,36 +2246,44 @@ requestAnimationFrame(frame);
       setAuthMessage('Escribe correo y contraseña para crear una cuenta.', true)
       return
     }
-
     setAuthMessage('Creando cuenta...')
-    const { data, error } = await supabase.auth.signUp({
-      email: authEmail.value.trim(),
-      password: authPassword.value
-    })
-
-    if (error) {
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: authEmail.value.trim(),
+        password: authPassword.value
+      })
+      if (error) throw error
+      if (data.session) {
+        await showApp(data.user)
+        window.registrarLog('conexion_cuenta', 'Cuenta creada e inicio de sesión')
+      } else {
+        setAuthMessage('Cuenta creada. Revisa tu correo para confirmar el registro.')
+      }
+    } catch (error) {
       setAuthMessage('No se pudo crear la cuenta: ' + error.message, true)
-      return
-    }
-
-    if (data.session) {
-      showApp('cuenta', data.user?.email || authEmail.value.trim())
-      window.registrarLog('conexion_cuenta', 'Cuenta creada e inicio de sesión')
-    } else {
-      setAuthMessage('Cuenta creada. Revisa tu correo para confirmar el registro.')
     }
   })
 
-  document.querySelector('#authGuest').addEventListener('click', () => {
-    showApp('invitado')
-    window.registrarLog('conexion_invitado', 'Entrada como invitado')
+  document.querySelector('#authGuest').addEventListener('click', async () => {
+    setAuthMessage('Preparando invitado...')
+    try {
+      const { data, error } = await supabase.auth.signInAnonymously()
+      if (error) throw error
+      await showApp(data.user)
+      window.registrarLog('conexion_invitado', 'Entrada como invitado')
+    } catch (error) {
+      setAuthMessage('No se pudo crear el invitado. Activa Anonymous Sign-Ins en Supabase: ' + error.message, true)
+    }
   })
 
-  supabase.auth.getSession().then(({ data }) => {
-    if (data.session) {
-      showApp('cuenta', data.session.user.email || '')
-      window.registrarLog('conexion_cuenta', 'Sesión existente restaurada')
-    }
+  supabase.auth.getSession().then(async ({ data, error }) => {
+    if (error) throw error
+    if (!data.session) return
+    await showApp(data.session.user)
+    window.registrarLog(data.session.user.is_anonymous ? 'conexion_invitado' : 'conexion_cuenta', 'Sesión existente restaurada')
+  }).catch((error) => {
+    setAuthMessage('No se pudo recuperar la sesión: ' + error.message, true)
+    console.error('No se pudo recuperar la sesión:', error.message)
   })
 </script>
 </html>
