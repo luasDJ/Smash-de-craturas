@@ -44,6 +44,7 @@ header p{margin:4px 0 0;color:var(--mute);max-width:65ch}
 .startrow{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 #go{background:var(--accent);color:#17120a;border:0;border-radius:5px;padding:12px 28px;font:700 18px var(--display);cursor:pointer;letter-spacing:.03em}
 #go:hover{filter:brightness(1.08)}
+#go:disabled,#onlineStart:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(.35)}
 .ghost{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:6px 12px;font:600 12px var(--body);cursor:pointer}
 select{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font:inherit}
 .mh{color:var(--mute);font-size:12px}
@@ -292,6 +293,7 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
     </div>
     <div class="startrow">
       <button id="go">¡Combatir!</button>
+      <span id="combatBlockNotice" class="admin-status" role="status" hidden>El combate está bloqueado por administración.</span>
       <label id="livesOpt">Vidas <select id="lives"><option>2</option><option selected>3</option><option>5</option></select></label>
       <span class="seg" id="modeSeg" style="--c:var(--accent)"></span>
       <label id="vBallOpt" hidden>Juego <select id="vBall"><option value="ball">Pelota gigante</option><option value="bomb">Bomba con mecha</option></select></label>
@@ -414,6 +416,16 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
           <button id="endAdminAbuse" type="button">Terminar evento</button>
         </form>
         <div id="adminAbuseStatus" class="admin-status" role="status"></div>
+      </div>
+      <div class="admin-block">
+        <h3>Bloquear el combate</h3>
+        <p>Impide iniciar combates locales y online. Las partidas que ya estén en curso no se interrumpen.</p>
+        <form id="combatBlockForm" class="admin-form">
+          <label>Acción<select id="combatBlockAction"><option value="block">Bloquear el combate</option><option value="unblock">Desbloquear el combate</option></select></label>
+          <button type="submit">Aplicar cambio</button>
+        </form>
+        <div id="combatBlockAdminStatus" class="admin-status" role="status"></div>
+        <div id="combatBlockStatus" class="admin-status" role="status"></div>
       </div>
       <div class="admin-block">
         <h3>Bloqueo global de la web</h3>
@@ -1339,7 +1351,9 @@ window.applyOnlineSnapshot=snapshot=>{
  document.body.classList.add('online-game');
 };
 
+window.combatBlocked=true;
 window.beginOnlineBattle=config=>{
+ if(window.combatBlocked)return;
  onlineMenuExit=false;
  onlineRemoteEdges={};onlineSnapshotAt=performance.now();
  mode='vs';mode2='hum';
@@ -1356,6 +1370,7 @@ window.beginOnlineBattle=config=>{
 };
 
 function startGame(){
+ if(window.combatBlocked){$('combatBlockNotice').hidden=false;return;}
  if(!testLevel)window.rewards?.beginMatch(mode);
  startLives=+$('lives').value;stageIdx=stageSel===3?Math.floor(Math.random()*ST.length):stageSel;
  rush=null;surv=null;vb=null;TR=null;items=[];itemT=2.2;koFx=[];glass=[];bubbles=[];radial.forEach(r=>r.open=false);stkCd[0]=stkCd[1]=0;
@@ -2237,22 +2252,13 @@ function step(f,dt){
  tryLedge(f);
  if(f.x<-150||f.x>1110||f.y>680||f.y<-280)ko(f);
 }
-function segmentHitsRect(x0,y0,x1,y1,r,rect){
- const left=rect.x-r,right=rect.x+rect.w+r,top=rect.y-r,bottom=rect.y+rect.h+r,dx=x1-x0,dy=y1-y0;
- let lo=0,hi=1;
- const clip=(p,q)=>{if(p===0)return q>=0;const t=q/p;if(p<0){if(t>hi)return false;if(t>lo)lo=t;}else{if(t<lo)return false;if(t<hi)hi=t;}return true;};
- return clip(-dx,x0-left)&&clip(dx,right-x0)&&clip(-dy,y0-top)&&clip(dy,bottom-y0);
-}
 function stepProjs(dt){
- for(let i=projs.length-1;i>=0;i--){const p=projs[i],x0=p.x,y0=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
+ for(let i=projs.length-1;i>=0;i--){const p=projs[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
   if(Math.random()<60*dt)pt(p.x,p.y,rnd(-30,30),rnd(-30,30),.3,p.r*.5,Math.random()<.5?p.col:p.core,{add:true,shr:true});
-  let dead=false;
-  for(const o of fighters){if(o.team===p.own.team||o.dead)continue;
-   const scale=o.scale||1,px0=o.prevX??o.x,py0=o.prevY??o.y;
-   const hit=segmentHitsRect(x0-px0,y0-py0,p.x-o.x,p.y-o.y,p.r,{x:-17*scale,y:-56*scale,w:34*scale,h:56*scale});
-   if(hit){const rolling=o.roll&&o.roll.t<.32;applyHit(p,o,{dmg:p.dmg,kb:p.kb,ang:p.ang,mod:p.mod});if(!rolling){dead=true;break;}}}
-  if(!dead&&p.life>0&&solids().some(B=>inRect(p.x,p.y,B)))dead=true;
-  if(p.life<=0)dead=true;
+  let dead=p.life<=0;
+  if(!dead)for(const o of fighters){if(o.team===p.own.team||o.dead)continue;
+   if(overlap({x:p.x-p.r,y:p.y-p.r,w:p.r*2,h:p.r*2},body(o))){const rolling=o.roll&&o.roll.t<.32;applyHit(p,o,{dmg:p.dmg,kb:p.kb,ang:p.ang,mod:p.mod});if(!rolling){dead=true;break;}}}
+  if(!dead&&solids().some(B=>inRect(p.x,p.y,B)))dead=true;
   if(dead){spark(p.x,p.y,p.col,6,180);ring(p.x,p.y,22,p.core,.2,2);projs.splice(i,1);}}
 }
 function updateCam(dt){
@@ -2493,7 +2499,6 @@ function frame(ts){
   else if(state==='play'||state==='over'){
    if(hitstop>0)hitstop-=dt;
    else if(state==='play'&&window.onlineBattle?.getState().role!=='guest'){const ul=fighters.find(f=>f.act&&f.act.ult&&f.act.t<.55);
-    fighters.forEach(f=>{f.prevX=f.x;f.prevY=f.y;});
     fighters.slice().forEach(f=>{if(!f.dead&&(!ul||f===ul))step(f,dt);});
     if(!ul){stepProjs(dt);itemsStep(dt);trapsStep(dt);if(mode==='volley'){if(state==='play')volleyStep(dt);}else if(mode==='train')trainStep(dt);else if(mode==='surv')survStep(dt);else if(mode==='boss'&&state==='play')rushStep(dt);}
     if(!isDuel())fighters=fighters.filter(f=>!(f.team===1&&f.dead));}
@@ -2618,6 +2623,23 @@ requestAnimationFrame(frame);
     rewardNote.classList.toggle('error', error)
   }
 
+  const updateOnlineStartButton = () => {
+    const canStart = onlineRole === 'host' && Boolean(onlineGuestId) && onlineGuestReady
+    document.querySelector('#onlineStart').disabled = Boolean(websiteBlockStatus?.combat_blocked) || !canStart
+  }
+
+  const renderCombatBlockStatus = (status) => {
+    const blocked = Boolean(status.combat_blocked)
+    window.combatBlocked = blocked
+    document.querySelector('#go').disabled = blocked
+    document.querySelector('#combatBlockNotice').hidden = !blocked
+    document.querySelector('#combatBlockAction').value = blocked ? 'unblock' : 'block'
+    document.querySelector('#combatBlockAdminStatus').textContent = blocked
+      ? 'Estado actual: bloqueado para todos. Las partidas en curso continúan.'
+      : 'Estado actual: combate disponible.'
+    updateOnlineStartButton()
+  }
+
   const showWebsiteBlockStatusError = (error) => {
     websiteBlockScreen.hidden = false
     document.querySelector('#websiteBlockTitle').textContent = 'No se pudo comprobar el estado de la web'
@@ -2631,6 +2653,7 @@ requestAnimationFrame(frame);
 
   const renderWebsiteBlockStatus = (status) => {
     websiteBlockStatus = status
+    renderCombatBlockStatus(status)
     const blocked = Boolean(status.is_blocked)
     const adminStatus = document.querySelector('#websiteBlockAdminStatus')
     document.querySelector('#websiteBlockAction').value = blocked ? 'unblock' : 'block'
@@ -2779,7 +2802,7 @@ requestAnimationFrame(frame);
     document.querySelector('#onlineReady').disabled = false
     document.querySelector('#onlineReady').textContent = 'Estoy listo'
     document.querySelector('#onlineStart').hidden = true
-    document.querySelector('#onlineStart').disabled = false
+    updateOnlineStartButton()
     document.querySelector('#onlineLeave').hidden = true
     setOnlineStatus('Has salido de la sala.')
   }
@@ -2788,6 +2811,8 @@ requestAnimationFrame(frame);
     await leaveOnlineRoom()
     onlineCode = code
     onlineRole = role
+    onlineCodeInput.value = code
+    setOnlineStatus(role === 'host' ? `Creando sala ${code}...` : `Conectando con la sala ${code}...`)
     onlineHostId = role === 'host' ? window.currentLogin?.id : null
     onlineChannel = supabase.channel(`smash-room-${code}`, {
       config: { broadcast: { self: false }, presence: { key: window.currentLogin?.id || 'guest' } }
@@ -2838,19 +2863,23 @@ requestAnimationFrame(frame);
           })
           document.querySelector('#onlineReady').hidden = true
           document.querySelector('#onlineStart').hidden = false
-          document.querySelector('#onlineStart').disabled = true
+          updateOnlineStartButton()
           setOnlineStatus(`Rival conectado: ${payload.name}. Esperando que esté listo.`)
         }
       })
       .on('broadcast', { event: 'ready' }, ({ payload }) => {
         if (onlineRole === 'host' && payload.ready) {
           onlineGuestReady = true
-          document.querySelector('#onlineStart').disabled = false
+          updateOnlineStartButton()
           setOnlineStatus('Ambos jugadores están listos.')
         }
       })
       .on('broadcast', { event: 'start' }, ({ payload }) => {
         if (onlineRole === 'guest') {
+          if (window.combatBlocked) {
+            setOnlineStatus('El combate está bloqueado por administración.', true)
+            return
+          }
           window.beginOnlineBattle({
             role: 'guest',
             hostSelection: payload.hostSelection,
@@ -2870,7 +2899,7 @@ requestAnimationFrame(frame);
         if (onlineRole === 'host') {
           onlineGuestId = null
           onlineGuestReady = false
-          document.querySelector('#onlineStart').disabled = true
+          updateOnlineStartButton()
           setOnlineStatus(`${payload.user} salió de la sala.`)
         } else {
           setOnlineStatus('El anfitrión salió de la sala.')
@@ -2892,10 +2921,9 @@ requestAnimationFrame(frame);
             window.onlineBattle?.updateSelection('host', sel[0])
             setOnlineStatus(`Sala ${code} creada. Comparte este código con tu rival.`)
           }
-          onlineCodeInput.value = code
         }
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setOnlineStatus('No se pudo conectar con Realtime.', true)
+          setOnlineStatus(`No se pudo conectar con Realtime (${status}) para la sala ${code}.`, true)
         }
       })
   }
@@ -2913,7 +2941,8 @@ requestAnimationFrame(frame);
     try {
       await connectOnlineRoom(code, 'host')
     } catch (error) {
-      setOnlineStatus(error.message, true)
+      onlineCodeInput.value = code
+      setOnlineStatus(`No se pudo crear la sala ${code}: ${error.message}`, true)
     }
   })
 
@@ -2937,7 +2966,7 @@ requestAnimationFrame(frame);
   })
 
   document.querySelector('#onlineStart').addEventListener('click', () => {
-    if (onlineRole !== 'host' || !onlineGuestId || !onlineGuestReady) return
+    if (window.combatBlocked || onlineRole !== 'host' || !onlineGuestId || !onlineGuestReady) return
     const lives = +document.querySelector('#lives').value
     const stage = document.querySelector('#stageSeg')?.querySelector('.on')?.dataset.i
     const payload = {
@@ -3111,7 +3140,7 @@ requestAnimationFrame(frame);
     await subscriptionReady
     const { data, error } = await supabase
       .from('website_block_status')
-      .select('id, is_blocked, reason, updated_at')
+      .select('id, is_blocked, reason, updated_at, combat_blocked')
       .eq('id', 1)
       .single()
     if (error) throw error
@@ -3783,7 +3812,7 @@ requestAnimationFrame(frame);
         p_reason: reason
       })
       if (error) throw error
-      renderWebsiteBlockStatus(data)
+      renderWebsiteBlockStatus({ ...websiteBlockStatus, ...data })
       setWebsiteBlockStatus(data.is_blocked
         ? 'Web bloqueada; los jugadores ya ven el motivo.'
         : 'Web desbloqueada.')
@@ -3792,6 +3821,38 @@ requestAnimationFrame(frame);
     } catch (error) {
       setWebsiteBlockStatus('No se pudo cambiar el bloqueo: ' + error.message, true)
       console.error('No se pudo cambiar el bloqueo de la web:', error.message)
+    } finally {
+      submit.disabled = false
+    }
+  })
+
+  document.querySelector('#combatBlockForm').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const submit = form.querySelector('button[type="submit"]')
+    const shouldBlock = document.querySelector('#combatBlockAction').value === 'block'
+
+    submit.disabled = true
+    document.querySelector('#combatBlockStatus').textContent = shouldBlock
+      ? 'Bloqueando el combate…'
+      : 'Desbloqueando el combate…'
+    document.querySelector('#combatBlockStatus').classList.remove('error')
+    try {
+      const { data, error } = await supabase.rpc('set_combat_block', {
+        p_blocked: shouldBlock
+      })
+      if (error) throw error
+      if (!data || typeof data.combat_blocked !== 'boolean') {
+        throw new Error('Supabase devolvió un estado de combate no válido.')
+      }
+      renderWebsiteBlockStatus({ ...websiteBlockStatus, combat_blocked: data.combat_blocked })
+      document.querySelector('#combatBlockStatus').textContent = data.combat_blocked
+        ? 'Combate bloqueado para todos.'
+        : 'Combate desbloqueado.'
+    } catch (error) {
+      document.querySelector('#combatBlockStatus').textContent = 'No se pudo cambiar el bloqueo: ' + error.message
+      document.querySelector('#combatBlockStatus').classList.add('error')
+      console.error('No se pudo cambiar el bloqueo del combate:', error.message)
     } finally {
       submit.disabled = false
     }

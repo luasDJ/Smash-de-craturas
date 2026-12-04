@@ -114,10 +114,14 @@ create table if not exists public.admin_abuse_events (
 create table if not exists public.website_block_status (
   id smallint primary key default 1 check (id = 1),
   is_blocked boolean not null default false,
+  combat_blocked boolean not null default false,
   reason text not null default '',
   updated_by uuid references auth.users (id),
   updated_at timestamptz not null default now()
 );
+
+alter table public.website_block_status
+  add column if not exists combat_blocked boolean not null default false;
 
 insert into public.website_block_status (id)
 values (1)
@@ -1054,6 +1058,35 @@ begin
 end;
 $$;
 
+create or replace function public.set_combat_block(p_blocked boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_user_id uuid := auth.uid();
+begin
+  if current_user_id is null or not public.is_game_admin() then
+    raise exception 'Administrator access required';
+  end if;
+  if p_blocked is null then
+    raise exception 'Choose whether to block or unblock combat';
+  end if;
+
+  update public.website_block_status
+  set combat_blocked = p_blocked,
+      updated_by = current_user_id,
+      updated_at = clock_timestamp()
+  where id = 1;
+
+  return jsonb_build_object(
+    'combat_blocked', p_blocked,
+    'updated_at', clock_timestamp()
+  );
+end;
+$$;
+
 revoke all on function public.get_player_progress() from public, anon;
 revoke all on function public.start_reward_match(text) from public, anon;
 revoke all on function public.finish_reward_match(uuid) from public, anon;
@@ -1073,6 +1106,7 @@ revoke all on function public.set_player_ban(text, boolean, text) from public, a
 revoke all on function public.create_admin_abuse(text, text) from public, anon;
 revoke all on function public.end_admin_abuse() from public, anon;
 revoke all on function public.set_website_block(boolean, text) from public, anon;
+revoke all on function public.set_combat_block(boolean) from public, anon;
 
 grant execute on function public.get_player_progress() to authenticated;
 grant execute on function public.start_reward_match(text) to authenticated;
@@ -1092,6 +1126,7 @@ grant execute on function public.set_player_ban(text, boolean, text) to authenti
 grant execute on function public.create_admin_abuse(text, text) to authenticated;
 grant execute on function public.end_admin_abuse() to authenticated;
 grant execute on function public.set_website_block(boolean, text) to authenticated;
+grant execute on function public.set_combat_block(boolean) to authenticated;
 
 grant select on public.admin_abuse_events to authenticated;
 drop policy if exists "Players can read active admin abuse events" on public.admin_abuse_events;
