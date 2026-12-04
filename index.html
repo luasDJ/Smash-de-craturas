@@ -305,7 +305,8 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
       <div class="reward-head"><h2>Tienda y recompensas</h2><span id="gemCount" class="gem-count">💎 — gemas</span></div>
       <div id="shopRow" class="shop-row">
         <button id="buyPack" type="button" class="shop-buy">Comprar sobre · 100 💎</button>
-        <span>Gana 30 gemas al terminar una partida. Los sobres pueden contener gemas o personajes.</span>
+        <span id="potionCount" class="gem-count">🧪 Pociones x2: 0</span>
+        <span>Gana 30 gemas al terminar una partida. Una poción duplica la recompensa de una partida y se consume al terminarla.</span>
       </div>
       <div id="collectionGrid" class="collection-grid"></div>
       <div id="rewardNote" class="reward-note" role="status">Cargando colección…</div>
@@ -320,6 +321,17 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
         <button type="submit">Aplicar recompensa</button>
       </form>
       <div id="adminStatus" class="admin-status" role="status"></div>
+      <div class="admin-block">
+        <h3>Pociones de gemas x2</h3>
+        <p class="mh">Duplica las gemas de la próxima partida terminada por cada carga. La opción global también incluye a nuevos jugadores.</p>
+        <form id="adminPotionForm" class="admin-form">
+          <label>Destinatarios<select id="adminPotionScope"><option value="global">Todos los jugadores (global)</option><option value="selected">Cuentas concretas</option></select></label>
+          <label id="adminPotionEmailsWrap" hidden>Correos (separados por coma o línea)<textarea id="adminPotionEmails" maxlength="4000" placeholder="jugador@ejemplo.com"></textarea></label>
+          <label>Cargas por destinatario<input id="adminPotionQuantity" type="number" min="1" max="100" step="1" value="1" required></label>
+          <button type="submit">Dar pociones x2</button>
+        </form>
+        <div id="adminPotionStatus" class="admin-status" role="status"></div>
+      </div>
       <div class="admin-block">
         <h3>Bloquear o desbloquear cuenta</h3>
         <form id="adminBanForm" class="admin-form">
@@ -2356,7 +2368,7 @@ requestAnimationFrame(frame);
   let activeAdminAbuseId = null
   let websiteBlockStatus = null
   let currentUserIsAdmin = false
-  let progress = { gems: 0, unlocked_characters: ['fox', 'otter'], completed_matches: 0 }
+  let progress = { gems: 0, unlocked_characters: ['fox', 'otter'], completed_matches: 0, gem_potions: 0 }
   let onlineChannel = null
   let onlineRole = null
   let onlineCode = ''
@@ -2430,9 +2442,13 @@ requestAnimationFrame(frame);
     progress = {
       gems: Number(value.gems) || 0,
       unlocked_characters: Array.isArray(value.unlocked_characters) ? value.unlocked_characters : ['fox', 'otter'],
-      completed_matches: Number(value.completed_matches) || 0
+      completed_matches: Number(value.completed_matches) || 0,
+      gem_potions: value.gem_potions === undefined
+        ? progress.gem_potions
+        : Number(value.gem_potions) || 0
     }
     gemCount.textContent = `💎 ${progress.gems} gemas · ${progress.completed_matches} partidas`
+    document.querySelector('#potionCount').textContent = `🧪 Pociones x2 disponibles: ${progress.gem_potions}`
     window.setUnlockedCharacters(progress.unlocked_characters)
     collectionGrid.replaceChildren()
     for (const character of window.rewardsCatalog) {
@@ -2452,7 +2468,7 @@ requestAnimationFrame(frame);
       setRewardNote('Colección sincronizada con Supabase.')
       return true
     } catch (error) {
-      renderProgress({ gems: 0, unlocked_characters: ['fox', 'otter'], completed_matches: 0 })
+      renderProgress({ gems: 0, unlocked_characters: ['fox', 'otter'], completed_matches: 0, gem_potions: 0 })
       setRewardNote('Prepara la base de recompensas ejecutando supabase/rewards.sql en Supabase.', true)
       console.error('No se pudo cargar el progreso:', error.message)
       return false
@@ -2893,9 +2909,12 @@ requestAnimationFrame(frame);
     const matchId = await matchRequest
     if (!matchId) return
     try {
-      const { error } = await supabase.rpc('finish_reward_match', { match_id: matchId })
+      const { data, error } = await supabase.rpc('finish_reward_match', { match_id: matchId })
       if (error) throw error
-      if (await loadProgress()) setRewardNote('¡Partida terminada! Has ganado 30 gemas.')
+      if (await loadProgress()) {
+        const gemsAwarded = Number(data.gems_awarded) || 30
+        setRewardNote(`¡Partida terminada! Has ganado ${gemsAwarded} gemas${data.potion_used ? ' (poción x2 consumida)' : ''}.`)
+      }
     } catch (error) {
       setRewardNote('La partida terminó, pero no se pudo conceder la recompensa.', true)
       console.error('No se pudo conceder la recompensa:', error.message)
@@ -2910,6 +2929,12 @@ requestAnimationFrame(frame);
 
   const setAdminStatus = (message, error = false) => {
     const status = document.querySelector('#adminStatus')
+    status.textContent = message
+    status.classList.toggle('error', error)
+  }
+
+  const setAdminPotionStatus = (message, error = false) => {
+    const status = document.querySelector('#adminPotionStatus')
     status.textContent = message
     status.classList.toggle('error', error)
   }
@@ -2979,7 +3004,7 @@ requestAnimationFrame(frame);
       })
       if (error) throw error
       if (window.currentLogin.email.toLowerCase() === targetEmail.toLowerCase()) {
-        renderProgress(data)
+        await loadProgress()
       }
       const rewards = [
         data.gems_added ? `${data.gems_added} gemas` : '',
@@ -2989,6 +3014,58 @@ requestAnimationFrame(frame);
     } catch (error) {
       setAdminStatus('No se pudo aplicar la recompensa: ' + error.message, true)
       console.error('No se pudo otorgar la recompensa:', error.message)
+    } finally {
+      submit.disabled = false
+    }
+  })
+
+  const adminPotionScope = document.querySelector('#adminPotionScope')
+  const adminPotionEmails = document.querySelector('#adminPotionEmails')
+  const adminPotionEmailsWrap = document.querySelector('#adminPotionEmailsWrap')
+  adminPotionScope.addEventListener('change', () => {
+    const selected = adminPotionScope.value === 'selected'
+    adminPotionEmailsWrap.hidden = !selected
+    adminPotionEmails.required = selected
+  })
+
+  document.querySelector('#adminPotionForm').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const submit = form.querySelector('button[type="submit"]')
+    const isGlobal = adminPotionScope.value === 'global'
+    const quantity = Number(document.querySelector('#adminPotionQuantity').value)
+    const targetEmails = isGlobal
+      ? []
+      : adminPotionEmails.value.split(/[,;\n]+/).map((email) => email.trim()).filter(Boolean)
+
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
+      setAdminPotionStatus('El número de cargas debe estar entre 1 y 100.', true)
+      return
+    }
+    if (!isGlobal && (targetEmails.length < 1 || targetEmails.length > 100)) {
+      setAdminPotionStatus('Indica entre 1 y 100 correos de cuentas registradas.', true)
+      return
+    }
+
+    submit.disabled = true
+    setAdminPotionStatus('Entregando pociones x2…')
+    try {
+      const { data, error } = await supabase.rpc('grant_player_gem_potions', {
+        p_target_emails: targetEmails,
+        p_quantity: quantity,
+        p_global: isGlobal
+      })
+      if (error) throw error
+      await loadProgress()
+      if (data.is_global) {
+        setAdminPotionStatus(`Activadas ${data.charges_per_player} carga(s) global(es) de x2. Cada jugador las consumirá al terminar sus próximas partidas.`)
+      } else {
+        setAdminPotionStatus(`Entregadas ${data.charges_per_player} carga(s) x2 a cada una de ${data.recipients} cuenta(s).`)
+        adminPotionEmails.value = ''
+      }
+    } catch (error) {
+      setAdminPotionStatus('No se pudieron entregar las pociones: ' + error.message, true)
+      console.error('No se pudieron entregar las pociones de gemas:', error.message)
     } finally {
       submit.disabled = false
     }

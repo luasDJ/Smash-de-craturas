@@ -6,6 +6,37 @@ create table if not exists public.player_progress (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.player_gem_potions (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  charges integer not null check (charges > 0),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.global_gem_potion_campaigns (
+  id bigint generated always as identity primary key,
+  created_by uuid not null references auth.users (id),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.global_gem_potion_claims (
+  campaign_id bigint not null references public.global_gem_potion_campaigns (id) on delete cascade,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  claimed_at timestamptz not null default now(),
+  primary key (campaign_id, user_id)
+);
+
+create index if not exists global_gem_potion_claims_user_campaign
+  on public.global_gem_potion_claims (user_id, campaign_id);
+
+create table if not exists public.admin_gem_potion_audit (
+  id bigint generated always as identity primary key,
+  admin_id uuid not null references auth.users (id) on delete cascade,
+  target_user_id uuid references auth.users (id) on delete cascade,
+  charges integer not null check (charges > 0),
+  is_global boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.reward_matches (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -14,7 +45,7 @@ create table if not exists public.reward_matches (
   finished_at timestamptz
 );
 
-create table if not exists public.game_adhCaptcha could not initialize due to config issue. Please see devtools for more details.mins (
+create table if not exists public.game_admins (
   user_id uuid primary key references auth.users (id) on delete cascade,
   created_at timestamptz not null default now()
 );
@@ -72,6 +103,10 @@ create unique index if not exists admin_abuse_events_one_active
   where active;
 
 alter table public.player_progress enable row level security;
+alter table public.player_gem_potions enable row level security;
+alter table public.global_gem_potion_campaigns enable row level security;
+alter table public.global_gem_potion_claims enable row level security;
+alter table public.admin_gem_potion_audit enable row level security;
 alter table public.reward_matches enable row level security;
 alter table public.game_admins enable row level security;
 alter table public.admin_reward_audit enable row level security;
@@ -81,6 +116,10 @@ alter table public.admin_abuse_events enable row level security;
 alter table public.website_block_status enable row level security;
 
 revoke all on public.player_progress from anon, authenticated;
+revoke all on public.player_gem_potions from anon, authenticated;
+revoke all on public.global_gem_potion_campaigns from anon, authenticated;
+revoke all on public.global_gem_potion_claims from anon, authenticated;
+revoke all on public.admin_gem_potion_audit from anon, authenticated;
 revoke all on public.reward_matches from anon, authenticated;
 revoke all on public.game_admins from anon, authenticated;
 revoke all on public.admin_reward_audit from anon, authenticated;
@@ -143,6 +182,7 @@ as $$
 declare
   current_user_id uuid := auth.uid();
   progress public.player_progress%rowtype;
+  available_potions integer;
 begin
   if current_user_id is null then
     raise exception 'Authentication required';
@@ -157,10 +197,23 @@ begin
   from public.player_progress
   where user_id = current_user_id;
 
+  select
+    coalesce((select charges from public.player_gem_potions where user_id = current_user_id), 0)
+    + (select count(*)::integer
+       from public.global_gem_potion_campaigns campaign
+       where not exists (
+         select 1
+         from public.global_gem_potion_claims claim
+         where claim.campaign_id = campaign.id
+           and claim.user_id = current_user_id
+       ))
+  into available_potions;
+
   return jsonb_build_object(
     'gems', progress.gems,
     'unlocked_characters', progress.unlocked_characters,
-    'completed_matches', progress.completed_matches
+    'completed_matches', progress.completed_matches,
+    'gem_potions', available_potions
   );
 end;
 $$;
@@ -204,6 +257,10 @@ as $$
 declare
   current_user_id uuid := auth.uid();
   claimed_match_id uuid;
+  global_campaign_id bigint;
+  remaining_potions integer;
+  reward_gems bigint := 30;
+  potion_used boolean := false;
   new_gems bigint;
   new_match_count integer;
 begin
@@ -224,17 +281,71 @@ begin
     raise exception 'Match is invalid, already claimed, or too short';
   end if;
 
+  perform 1
+  from public.player_progress
+  where user_id = current_user_id
+  for update;
+
+  select campaign.id
+  into global_campaign_id
+  from public.global_gem_potion_campaigns campaign
+  where not exists (
+    select 1
+    from public.global_gem_potion_claims claim
+    where claim.campaign_id = campaign.id
+      and claim.user_id = current_user_id
+  )
+  order by campaign.created_at, campaign.id
+  limit 1;
+
+  if global_campaign_id is not null then
+    insert into public.global_gem_potion_claims (campaign_id, user_id)
+    values (global_campaign_id, current_user_id);
+    potion_used := true;
+  else
+    update public.player_gem_potions
+    set charges = charges - 1,
+        updated_at = clock_timestamp()
+    where user_id = current_user_id
+      and charges > 1;
+    potion_used := found;
+    if not potion_used then
+      delete from public.player_gem_potions
+      where user_id = current_user_id
+        and charges = 1;
+      potion_used := found;
+    end if;
+  end if;
+
+  if potion_used then
+    reward_gems := 60;
+  end if;
+
   update public.player_progress
-  set gems = gems + 30,
+  set gems = gems + reward_gems,
       completed_matches = completed_matches + 1,
       updated_at = clock_timestamp()
   where user_id = current_user_id
   returning gems, completed_matches into new_gems, new_match_count;
 
+  select
+    coalesce((select charges from public.player_gem_potions where user_id = current_user_id), 0)
+    + (select count(*)::integer
+       from public.global_gem_potion_campaigns campaign
+       where not exists (
+         select 1
+         from public.global_gem_potion_claims claim
+         where claim.campaign_id = campaign.id
+           and claim.user_id = current_user_id
+       ))
+  into remaining_potions;
+
   return jsonb_build_object(
     'gems', new_gems,
     'completed_matches', new_match_count,
-    'gems_awarded', 30
+    'gems_awarded', reward_gems,
+    'gem_potions', remaining_potions,
+    'potion_used', potion_used
   );
 end;
 $$;
@@ -344,6 +455,102 @@ as $$
         select 1 from public.game_bans where user_id = auth.uid()
       )
   );
+$$;
+
+create or replace function public.grant_player_gem_potions(
+  p_target_emails text[],
+  p_quantity integer,
+  p_global boolean
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  requested_count integer;
+  matched_count integer;
+  recipient record;
+begin
+  if current_user_id is null or not public.is_game_admin() then
+    raise exception 'Administrator access required';
+  end if;
+  perform public.assert_game_not_banned();
+  if p_quantity is null or p_quantity not between 1 and 100 then
+    raise exception 'Potion quantity must be between 1 and 100';
+  end if;
+  if p_global is null then
+    raise exception 'Choose global or specific recipients';
+  end if;
+
+  if p_global then
+    if cardinality(coalesce(p_target_emails, array[]::text[])) <> 0 then
+      raise exception 'Global grants must not include target emails';
+    end if;
+
+    insert into public.global_gem_potion_campaigns (created_by)
+    select current_user_id
+    from generate_series(1, p_quantity);
+
+    insert into public.admin_gem_potion_audit (admin_id, charges, is_global)
+    values (current_user_id, p_quantity, true);
+
+    return jsonb_build_object(
+      'is_global', true,
+      'charges_per_player', p_quantity
+    );
+  end if;
+
+  if p_target_emails is null or cardinality(p_target_emails) not between 1 and 100 then
+    raise exception 'Choose between 1 and 100 email addresses';
+  end if;
+  if exists (
+    select 1
+    from unnest(p_target_emails) as email_input(email)
+    where nullif(btrim(email_input.email), '') is null
+  ) then
+    raise exception 'Email addresses cannot be empty';
+  end if;
+
+  select count(distinct lower(btrim(input.email)))::integer
+  into requested_count
+  from unnest(p_target_emails) as email_input(email);
+
+  select count(distinct target.id)::integer
+  into matched_count
+  from unnest(p_target_emails) as email_input(email)
+  join auth.users as target
+    on lower(target.email) = lower(btrim(email_input.email));
+
+  if requested_count <> matched_count then
+    raise exception 'One or more email addresses do not belong to registered accounts';
+  end if;
+
+  for recipient in
+    select distinct target.id, target.email
+    from unnest(p_target_emails) as email_input(email)
+    join auth.users as target
+      on lower(target.email) = lower(btrim(email_input.email))
+  loop
+    insert into public.player_gem_potions as potion (user_id, charges)
+    values (recipient.id, p_quantity)
+    on conflict (user_id) do update
+      set charges = potion.charges + excluded.charges,
+          updated_at = clock_timestamp();
+
+    insert into public.admin_gem_potion_audit (
+      admin_id, target_user_id, charges, is_global
+    )
+    values (current_user_id, recipient.id, p_quantity, false);
+  end loop;
+
+  return jsonb_build_object(
+    'is_global', false,
+    'recipients', matched_count,
+    'charges_per_player', p_quantity
+  );
+end;
 $$;
 
 create or replace function public.grant_player_rewards(
@@ -622,6 +829,7 @@ revoke all on function public.start_reward_match(text) from public, anon;
 revoke all on function public.finish_reward_match(uuid) from public, anon;
 revoke all on function public.buy_reward_pack() from public, anon;
 revoke all on function public.is_game_admin() from public, anon;
+revoke all on function public.grant_player_gem_potions(text[], integer, boolean) from public, anon;
 revoke all on function public.grant_player_rewards(text, bigint, text) from public, anon;
 revoke all on function public.assert_game_not_banned() from public, anon, authenticated;
 revoke all on function public.is_game_banned() from public, anon;
@@ -635,6 +843,7 @@ grant execute on function public.start_reward_match(text) to authenticated;
 grant execute on function public.finish_reward_match(uuid) to authenticated;
 grant execute on function public.buy_reward_pack() to authenticated;
 grant execute on function public.is_game_admin() to authenticated;
+grant execute on function public.grant_player_gem_potions(text[], integer, boolean) to authenticated;
 grant execute on function public.grant_player_rewards(text, bigint, text) to authenticated;
 grant execute on function public.is_game_banned() to authenticated;
 grant execute on function public.set_player_ban(text, boolean, text) to authenticated;

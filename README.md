@@ -30,3 +30,5 @@ El combate online usa canales Broadcast de Supabase Realtime. No hace falta crea
 5. El anfitrión pulsa **Iniciar combate** cuando el rival esté listo.
 
 El chat se mantiene dentro de la sala y también aparece durante el combate. Las salas y mensajes son temporales: no requieren base de datos ni se conservan al salir.
+
+El panel de administración permite entregar pociones x2 por correo o activar cargas globales. Cada carga duplica las 30 gemas de una partida válida y se consume al terminarla. Una carga global queda disponible una vez para cada jugador, incluidos los que se registren más adelante. Para habilitarlas, vuelve a ejecutar `supabase/rewards.sql` en el SQL Editor; el script actualiza las funciones de recompensas y crea las tablas de pociones y auditoría.
