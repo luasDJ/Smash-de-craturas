@@ -42,11 +42,29 @@ create table if not exists public.reward_matches (
   user_id uuid not null references auth.users (id) on delete cascade,
   mode text not null check (mode in ('vs', 'tag', 'surv', 'boss', 'volley')),
   started_at timestamptz not null default now(),
-  finished_at timestamptz
+  finished_at timestamptz,
+  replay_path text
 );
+
+alter table public.reward_matches
+  add column if not exists replay_path text;
 
 create table if not exists public.game_admins (
   user_id uuid primary key references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.game_bug_finders (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  added_by uuid not null references auth.users (id),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.bug_reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid not null references auth.users (id) on delete cascade,
+  title text not null check (char_length(title) between 3 and 120),
+  details text not null check (char_length(details) between 10 and 4000),
   created_at timestamptz not null default now()
 );
 
@@ -58,6 +76,13 @@ create table if not exists public.admin_reward_audit (
   character_id text,
   created_at timestamptz not null default now()
 );
+
+create index if not exists reward_matches_user_finished
+  on public.reward_matches (user_id, finished_at desc)
+  where finished_at is not null;
+
+create index if not exists bug_reports_created_at
+  on public.bug_reports (created_at desc);
 
 create table if not exists public.game_bans (
   user_id uuid primary key references auth.users (id) on delete cascade,
@@ -109,6 +134,8 @@ alter table public.global_gem_potion_claims enable row level security;
 alter table public.admin_gem_potion_audit enable row level security;
 alter table public.reward_matches enable row level security;
 alter table public.game_admins enable row level security;
+alter table public.game_bug_finders enable row level security;
+alter table public.bug_reports enable row level security;
 alter table public.admin_reward_audit enable row level security;
 alter table public.game_bans enable row level security;
 alter table public.admin_ban_audit enable row level security;
@@ -122,6 +149,8 @@ revoke all on public.global_gem_potion_claims from anon, authenticated;
 revoke all on public.admin_gem_potion_audit from anon, authenticated;
 revoke all on public.reward_matches from anon, authenticated;
 revoke all on public.game_admins from anon, authenticated;
+revoke all on public.game_bug_finders from anon, authenticated;
+revoke all on public.bug_reports from anon, authenticated;
 revoke all on public.admin_reward_audit from anon, authenticated;
 revoke all on public.game_bans from anon, authenticated;
 revoke all on public.admin_ban_audit from anon, authenticated;
@@ -350,6 +379,66 @@ begin
 end;
 $$;
 
+create or replace function public.get_player_match_history()
+returns table (
+  match_id uuid,
+  mode text,
+  started_at timestamptz,
+  finished_at timestamptz,
+  replay_path text
+)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_user_id uuid := auth.uid();
+begin
+  if current_user_id is null then
+    raise exception 'Authentication required';
+  end if;
+  perform public.assert_game_not_banned();
+
+  return query
+  select match_row.id, match_row.mode, match_row.started_at,
+         match_row.finished_at, match_row.replay_path
+  from public.reward_matches as match_row
+  where match_row.user_id = current_user_id
+    and match_row.finished_at is not null
+  order by match_row.finished_at desc
+  limit 30;
+end;
+$$;
+
+create or replace function public.register_reward_match_replay(p_match_id uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  saved_path text;
+begin
+  if current_user_id is null then
+    raise exception 'Authentication required';
+  end if;
+  perform public.assert_game_not_banned();
+
+  update public.reward_matches as match_row
+  set replay_path = current_user_id::text || '/' || match_row.id::text || '.webm'
+  where match_row.id = p_match_id
+    and match_row.user_id = current_user_id
+    and match_row.finished_at is not null
+  returning match_row.replay_path into saved_path;
+
+  if saved_path is null then
+    raise exception 'Finished match not found';
+  end if;
+  return saved_path;
+end;
+$$;
+
 create or replace function public.buy_reward_pack()
 returns jsonb
 language plpgsql
@@ -457,6 +546,127 @@ as $$
   );
 $$;
 
+create or replace function public.is_game_bug_finder()
+returns boolean
+language sql
+security definer
+set search_path = public, pg_temp
+as $$
+  select public.is_game_admin() or exists (
+    select 1
+    from public.game_bug_finders
+    where user_id = auth.uid()
+      and not exists (
+        select 1 from public.game_bans where user_id = auth.uid()
+      )
+  );
+$$;
+
+create or replace function public.set_game_bug_finder(
+  p_target_email text,
+  p_enabled boolean
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  target_user_id uuid;
+  target_email text;
+begin
+  if current_user_id is null or not public.is_game_admin() then
+    raise exception 'Administrator access required';
+  end if;
+  if nullif(btrim(p_target_email), '') is null or p_enabled is null then
+    raise exception 'An email and role action are required';
+  end if;
+
+  select account.id, account.email
+  into target_user_id, target_email
+  from auth.users as account
+  where lower(account.email) = lower(btrim(p_target_email))
+  limit 1;
+
+  if target_user_id is null then
+    raise exception 'No registered account found for this email';
+  end if;
+
+  if p_enabled then
+    insert into public.game_bug_finders (user_id, added_by)
+    values (target_user_id, current_user_id)
+    on conflict (user_id) do nothing;
+  else
+    delete from public.game_bug_finders
+    where user_id = target_user_id;
+  end if;
+
+  return jsonb_build_object(
+    'target_email', target_email,
+    'is_bug_finder', p_enabled
+  );
+end;
+$$;
+
+create or replace function public.submit_bug_report(
+  p_title text,
+  p_details text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  new_report_id uuid;
+begin
+  if current_user_id is null or not public.is_game_bug_finder() then
+    raise exception 'Bug Finder access required';
+  end if;
+  perform public.assert_game_not_banned();
+  if char_length(btrim(coalesce(p_title, ''))) not between 3 and 120 then
+    raise exception 'Bug title must contain between 3 and 120 characters';
+  end if;
+  if char_length(btrim(coalesce(p_details, ''))) not between 10 and 4000 then
+    raise exception 'Bug details must contain between 10 and 4000 characters';
+  end if;
+
+  insert into public.bug_reports (reporter_id, title, details)
+  values (current_user_id, btrim(p_title), btrim(p_details))
+  returning id into new_report_id;
+
+  return new_report_id;
+end;
+$$;
+
+create or replace function public.get_admin_bug_reports()
+returns table (
+  report_id uuid,
+  reporter_email text,
+  title text,
+  details text,
+  created_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if auth.uid() is null or not public.is_game_admin() then
+    raise exception 'Administrator access required';
+  end if;
+
+  return query
+  select report.id, account.email::text, report.title, report.details, report.created_at
+  from public.bug_reports as report
+  join auth.users as account on account.id = report.reporter_id
+  order by report.created_at desc
+  limit 100;
+end;
+$$;
+
 create or replace function public.grant_player_gem_potions(
   p_target_emails text[],
   p_quantity integer,
@@ -513,7 +723,7 @@ begin
     raise exception 'Email addresses cannot be empty';
   end if;
 
-  select count(distinct lower(btrim(input.email)))::integer
+  select count(distinct lower(btrim(email_input.email)))::integer
   into requested_count
   from unnest(p_target_emails) as email_input(email);
 
@@ -827,8 +1037,14 @@ $$;
 revoke all on function public.get_player_progress() from public, anon;
 revoke all on function public.start_reward_match(text) from public, anon;
 revoke all on function public.finish_reward_match(uuid) from public, anon;
+revoke all on function public.get_player_match_history() from public, anon;
+revoke all on function public.register_reward_match_replay(uuid) from public, anon;
 revoke all on function public.buy_reward_pack() from public, anon;
 revoke all on function public.is_game_admin() from public, anon;
+revoke all on function public.is_game_bug_finder() from public, anon;
+revoke all on function public.set_game_bug_finder(text, boolean) from public, anon;
+revoke all on function public.submit_bug_report(text, text) from public, anon;
+revoke all on function public.get_admin_bug_reports() from public, anon;
 revoke all on function public.grant_player_gem_potions(text[], integer, boolean) from public, anon;
 revoke all on function public.grant_player_rewards(text, bigint, text) from public, anon;
 revoke all on function public.assert_game_not_banned() from public, anon, authenticated;
@@ -841,8 +1057,14 @@ revoke all on function public.set_website_block(boolean, text) from public, anon
 grant execute on function public.get_player_progress() to authenticated;
 grant execute on function public.start_reward_match(text) to authenticated;
 grant execute on function public.finish_reward_match(uuid) to authenticated;
+grant execute on function public.get_player_match_history() to authenticated;
+grant execute on function public.register_reward_match_replay(uuid) to authenticated;
 grant execute on function public.buy_reward_pack() to authenticated;
 grant execute on function public.is_game_admin() to authenticated;
+grant execute on function public.is_game_bug_finder() to authenticated;
+grant execute on function public.set_game_bug_finder(text, boolean) to authenticated;
+grant execute on function public.submit_bug_report(text, text) to authenticated;
+grant execute on function public.get_admin_bug_reports() to authenticated;
 grant execute on function public.grant_player_gem_potions(text[], integer, boolean) to authenticated;
 grant execute on function public.grant_player_rewards(text, bigint, text) to authenticated;
 grant execute on function public.is_game_banned() to authenticated;
@@ -905,6 +1127,43 @@ create policy "Game admins can remove their own admin abuse music"
     and (storage.foldername(name))[1] = 'admin-abuse'
     and (storage.foldername(name))[2] = auth.uid()::text
     and public.is_game_admin()
+  );
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'match-replays',
+  'match-replays',
+  false,
+  52428800,
+  array['video/webm']
+)
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Players can read their own match replays" on storage.objects;
+create policy "Players can read their own match replays"
+  on storage.objects for select to authenticated
+  using (
+    bucket_id = 'match-replays'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "Players can upload their own match replays" on storage.objects;
+create policy "Players can upload their own match replays"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'match-replays'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+drop policy if exists "Players can remove their own match replays" on storage.objects;
+create policy "Players can remove their own match replays"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'match-replays'
+    and (storage.foldername(name))[1] = auth.uid()::text
   );
 
 do $$
