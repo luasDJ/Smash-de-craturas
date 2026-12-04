@@ -453,7 +453,10 @@ declare
     'fox', 'otter', 'plant', 'mouse', 'golem', 'bird', 'ghost', 'monkey',
     'steel', 'dragon', 'penguin', 'scorpion', 'armadillo', 'cat', 'fairy',
     'bat', 'crab', 'slime', 'beetle', 'wolf', 'turtle', 'moth', 'mushroom',
-    'manta', 'geode'
+    'manta', 'geode', 'emberling', 'reef', 'owl', 'cactus', 'mole',
+    'cloud', 'lantern', 'trunk', 'prism', 'jellyfish', 'bee', 'komodo',
+    'robot', 'mummy', 'koala', 'narwhal', 'shell', 'dragonfly', 'moss',
+    'comet'
   ];
 begin
   if current_user_id is null then
@@ -785,7 +788,10 @@ declare
     'fox', 'otter', 'plant', 'mouse', 'golem', 'bird', 'ghost', 'monkey',
     'steel', 'dragon', 'penguin', 'scorpion', 'armadillo', 'cat', 'fairy',
     'bat', 'crab', 'slime', 'beetle', 'wolf', 'turtle', 'moth', 'mushroom',
-    'manta', 'geode'
+    'manta', 'geode', 'emberling', 'reef', 'owl', 'cactus', 'mole',
+    'cloud', 'lantern', 'trunk', 'prism', 'jellyfish', 'bee', 'komodo',
+    'robot', 'mummy', 'koala', 'narwhal', 'shell', 'dragonfly', 'moss',
+    'comet'
   ];
 begin
   if current_user_id is null or not public.is_game_admin() then
