@@ -245,7 +245,7 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
   <aside id="adminAbuseNotice" class="admin-abuse-notice" role="alert" hidden>
     <b>¡ADMIN ABUSE EN VIVO!</b>
     <p id="adminAbuseMessage"></p>
-    <audio id="adminAbuseAudio" controls loop preload="none" hidden></audio>
+    <audio id="adminAbuseAudio" loop preload="none" hidden></audio>
   </aside>
   <header>
     <h1>Smash de Criaturas</h1>
@@ -1032,7 +1032,7 @@ function syncGameMusic(){
  const active=battle?battleMusic:menuMusic;
  const inactive=battle?menuMusic:battleMusic;
  const adminMusic=$('adminAbuseAudio');
- const adminEventActive=!$('adminAbuseNotice').hidden;
+ const adminEventActive=window.adminAbuseEventActive===true;
  const app=document.querySelector('#app');
  if(!app||app.hidden||musicMuted){
   menuMusic.pause();battleMusic.pause();adminMusic.pause();return;
@@ -2381,6 +2381,7 @@ requestAnimationFrame(frame);
   let gameBanChannel = null
   let websiteBlockChannel = null
   let activeAdminAbuseId = null
+  let adminAbuseNoticeTimer = null
   let websiteBlockStatus = null
   let currentUserIsAdmin = false
   let progress = { gems: 0, unlocked_characters: ['fox', 'otter'], completed_matches: 0, gem_potions: 0 }
@@ -2492,6 +2493,11 @@ requestAnimationFrame(frame);
 
   const clearAdminAbuseNotice = () => {
     activeAdminAbuseId = null
+    window.adminAbuseEventActive = false
+    if (adminAbuseNoticeTimer !== null) {
+      clearTimeout(adminAbuseNoticeTimer)
+      adminAbuseNoticeTimer = null
+    }
     document.querySelector('#adminAbuseNotice').hidden = true
     const audio = document.querySelector('#adminAbuseAudio')
     audio.pause()
@@ -2738,6 +2744,8 @@ requestAnimationFrame(frame);
     }
 
     activeAdminAbuseId = event.id
+    window.adminAbuseEventActive = true
+    if (adminAbuseNoticeTimer !== null) clearTimeout(adminAbuseNoticeTimer)
     document.querySelector('#adminAbuseMessage').textContent = event.message
     const audio = document.querySelector('#adminAbuseAudio')
     audio.pause()
@@ -2751,7 +2759,12 @@ requestAnimationFrame(frame);
       audio.hidden = true
       audio.load()
     }
-    document.querySelector('#adminAbuseNotice').hidden = false
+    const notice = document.querySelector('#adminAbuseNotice')
+    notice.hidden = false
+    adminAbuseNoticeTimer = setTimeout(() => {
+      notice.hidden = true
+      adminAbuseNoticeTimer = null
+    }, 5000)
     window.syncGameMusic?.()
   }
 
