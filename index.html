@@ -182,6 +182,24 @@ body.training.touch #trainBar{margin-top:34px}
 .website-block-card button{background:#bd8cff;color:#17120a;border:0;border-radius:5px;padding:10px 14px;font:700 14px var(--body);cursor:pointer}
 .website-block-card button+button{margin-left:8px}
 .website-block-status{color:var(--mute);font-size:12px}
+.online-panel{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--p2);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.online-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.online-head h2{font:700 20px var(--display);margin:0}
+.online-actions{display:flex;gap:8px;flex-wrap:wrap}
+.online-actions input{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:8px;text-transform:uppercase;letter-spacing:.08em;width:150px}
+.online-status{min-height:18px;color:var(--mute);font-size:12px}
+.online-status.error{color:var(--p1)}
+.online-chat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.online-chat-log{grid-column:1/-1;height:132px;overflow:auto;background:#10141d;border:1px solid var(--line);border-radius:4px;padding:8px;font-size:12px}
+.online-chat-log div{margin-bottom:4px;overflow-wrap:anywhere}
+.online-chat-log b{color:var(--p2)}
+#onlineChatInput{min-width:0;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:8px}
+.online-game-chat{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:30;width:min(320px,calc(100vw - 28px));background:rgba(22,27,38,.92);border:1px solid var(--line);border-radius:6px;padding:8px;display:none;flex-direction:column;gap:6px}
+body.online-game .online-game-chat{display:flex}
+body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw - 28px))}
+.online-game-chat .online-chat-log{height:88px}
+.online-game-chat .online-chat{grid-template-columns:minmax(0,1fr) auto}
+.music-button{min-width:42px}
 </style>
 
 <section id="websiteBlockScreen" class="website-block-screen" role="alert" aria-live="assertive">
@@ -192,6 +210,9 @@ body.training.touch #trainBar{margin-top:34px}
     <button id="websiteRetry" type="button" hidden>Reintentar</button>
   </div>
 </section>
+
+<audio id="menuMusic" loop preload="auto" src="Super%20Smash%20Bros%20Ultimate%20Theme%20-%20Lifelight%20With%20Lyrics%20-%20Digital%20Gator.mp3"></audio>
+<audio id="battleMusic" loop preload="auto" src="Never%20Be%20Alone%20(FNAF4%20Song)%20-%20Shadrow%20-%20Shadrow.mp3"></audio>
 
 <section id="authScreen" class="auth-screen" aria-label="Inicio de sesión">
   <div class="auth-card">
@@ -247,11 +268,31 @@ body.training.touch #trainBar{margin-top:34px}
       <label id="mapOpt">Mapa <select id="mapSel"><option value="">Escenario clásico</option></select></label>
       <button type="button" class="ghost" id="openEd">Editor de escenarios</button>
       <button type="button" class="ghost" id="openSec">🔒 Personajes ocultos</button>
+      <button type="button" class="ghost music-button" id="menuMusicToggle" aria-label="Silenciar música">🔊 Música</button>
       <span style="color:var(--mute);font-size:12px">Mando: Start empieza, cruceta o stick elige, X cambia de skin. En el móvil aparecen botones táctiles para el Jugador 1.</span>
     </div>
     <div id="modeHelp" class="mh"></div>
     <div class="mods" id="mods"></div>
     <div id="modHelp" class="mh"></div>
+    <section class="online-panel" aria-label="Combate y chat online">
+      <div class="online-head">
+        <h2>Combate online</h2>
+        <span id="onlineStatus" class="online-status">Crea una sala o únete con un código.</span>
+      </div>
+      <div class="online-actions">
+        <button type="button" class="ghost" id="onlineCreate">Crear sala</button>
+        <input id="onlineCode" maxlength="8" autocomplete="off" aria-label="Código de sala" placeholder="CÓDIGO">
+        <button type="button" class="ghost" id="onlineJoin">Unirse</button>
+        <button type="button" class="ghost" id="onlineReady" hidden>Estoy listo</button>
+        <button type="button" class="ghost" id="onlineStart" hidden>Iniciar combate</button>
+        <button type="button" class="ghost" id="onlineLeave" hidden>Salir de la sala</button>
+      </div>
+      <div class="online-chat">
+        <div id="onlineChatLog" class="online-chat-log" role="log" aria-live="polite"></div>
+        <input id="onlineChatInput" maxlength="180" autocomplete="off" placeholder="Escribe al rival…">
+        <button type="button" class="ghost" id="onlineChatSend">Enviar</button>
+      </div>
+    </section>
     <div class="keys">
       <div><b style="color:var(--p1)">Jugador 1</b> (teclado): <kbd>A</kbd><kbd>D</kbd> mover, <kbd>W</kbd> saltar (doble salto), <kbd>S</kbd> bajar de plataforma, <kbd>F</kbd> ataque (con <kbd>W</kbd> pulsada, ataque hacia arriba), <kbd>G</kbd> especial, <kbd>H</kbd> ULTRA (con la barra llena), <kbd>E</kbd> escudo (mantener), <kbd>Q</kbd> esquiva, <kbd>T</kbd> burla, <kbd>V</kbd> pegatinas. Con el escudo puesto, pulsa <kbd>A</kbd> o <kbd>D</kbd> para hacer una voltereta.</div>
       <div><b style="color:var(--p2)">Jugador 2</b> (teclado): <kbd>←</kbd><kbd>→</kbd> mover, <kbd>↑</kbd> saltar, <kbd>↓</kbd> bajar, <kbd>K</kbd> ataque, <kbd>L</kbd> especial, <kbd>J</kbd> ULTRA, <kbd>I</kbd> escudo, <kbd>U</kbd> esquiva (o escudo + <kbd>←</kbd><kbd>→</kbd>), <kbd>O</kbd> burla, <kbd>M</kbd> pegatinas.<br><b>Mando</b>: stick o cruceta mover, A o Y saltar, X ataque, B especial, RB o RT ULTRA, LB o LT escudo (con el escudo, izquierda o derecha para la voltereta). Select (Back) hace la burla. El mando 1 controla a J1 y el mando 2 a J2.</div>
@@ -350,7 +391,14 @@ body.training.touch #trainBar{margin-top:34px}
     </div>
     <canvas id="cv" width="1920" height="1080"></canvas>
     <div id="touch"><div class="cl"><button type="button" class="tb" data-k="u" style="grid-column:2;grid-row:1">▲</button><button type="button" class="tb" data-k="tn" style="grid-column:1;grid-row:1">Burla</button><button type="button" class="tb" data-k="st" style="grid-column:3;grid-row:1" aria-label="Pegatina">☺</button><button type="button" class="tb" data-k="l" style="grid-column:1;grid-row:2">◀</button><button type="button" class="tb" data-k="d" style="grid-column:2;grid-row:2">▼</button><button type="button" class="tb" data-k="r" style="grid-column:3;grid-row:2">▶</button></div><div class="cr"><button type="button" class="tb" data-k="sp">Especial</button><button type="button" class="tb ult" data-k="ult" id="tult">ULTRA</button><button type="button" class="tb" data-k="sh">Escudo</button><button type="button" class="tb" data-k="jump">Salto</button><button type="button" class="tb" data-k="atk">Ataque</button><button type="button" class="tb" data-k="dg">Esquiva</button></div></div>
-    <div class="gbar"><button class="ghost" id="back">Volver al menú</button><button class="ghost" id="pause">Pausa (P)</button><button class="ghost" id="stkBtn">Pegatina</button><span id="hint">Atacar sube el porcentaje del rival: cuanto más alto, más lejos sale despedido. Sácalo de la pantalla para quitarle una vida. La barra ULTRA se llena al golpear y al recibir golpes.</span></div>
+    <div class="gbar"><button class="ghost" id="back">Volver al menú</button><button class="ghost" id="pause">Pausa (P)</button><button class="ghost" id="stkBtn">Pegatina</button><button class="ghost music-button" id="gameMusicToggle" aria-label="Silenciar música">🔊 Música</button><span id="hint">Atacar sube el porcentaje del rival: cuanto más alto, más lejos sale despedido. Sácalo de la pantalla para quitarle una vida. La barra ULTRA se llena al golpear y al recibir golpes.</span></div>
+    <aside class="online-game-chat" aria-label="Chat del combate">
+      <div id="onlineGameChatLog" class="online-chat-log" role="log" aria-live="polite"></div>
+      <div class="online-chat">
+        <input id="onlineGameChatInput" maxlength="180" autocomplete="off" placeholder="Mensaje…">
+        <button type="button" class="ghost" id="onlineGameChatSend">Enviar</button>
+      </div>
+    </aside>
   </section>
 </div>
 <script>
@@ -849,6 +897,9 @@ function refresh(p,full){
   '<p class="fxline"><i style="color:'+sk.acc+';background:'+sk.acc+'"></i><span><b>Efecto: '+MODN[sk.mod]+'</b> · '+MODD[sk.mod]+'</span></p>'+
   '<div class="bars"><span>Peso</span>'+bar(d.w)+'<span>Velocidad</span>'+bar(d.spd)+'<span>Salto</span>'+bar(d.jmp)+'<span>Fuerza</span>'+bar(d.pow)+'</div>';
  if(p===1){[...$('seg1').children].forEach(b=>b.classList.toggle('on',b.dataset.m===mode2));$('pl1').style.opacity=(!isDuel()&&mode2==='none')?.45:1;}
+ const onlineRole=window.onlineBattle?.getState().role;
+ if(onlineRole==='host'&&p===0)window.onlineBattle.updateSelection('host',{c:sel[0].c,s:sel[0].s});
+ if(onlineRole==='guest'&&p===1)window.onlineBattle.updateSelection('guest',{c:sel[1].c,s:sel[1].s});
 }
 buildPanel(0);buildPanel(1);refresh(0,true);refresh(1,true);
 $('stageSeg').innerHTML=ST.map((s,i)=>'<button type="button" data-i="'+i+'">'+s.n+'</button>').join('')+'<button type="button" data-i="3">Aleatorio</button>';
@@ -888,8 +939,8 @@ function setUnlocked(v){unlocked=v;try{if(v)localStorage.setItem('brawl_secret',
  if(!v)for(const p of[0,1]){if(D[sel[p].c].secret)sel[p]={c:p,s:0};team[p].forEach((q,n)=>{if(D[q.c].secret)Object.assign(q,{c:p*3+n+6,s:0});});if(mode==='tag')Object.assign(sel[p],team[p][slot[p]]);}
  refresh(0,true);refresh(1,true);secRender();}
 function secSay(t,bad){$('secMsg').textContent=t;$('secMsg').className=bad?'bad':'';}
-$('openSec').onclick=()=>{state='secret';$('menu').hidden=true;$('secret').hidden=false;$('secInput').value='';secSay('');secRender();window.scrollTo(0,0);if(!unlocked)$('secInput').focus();if(window.registrarLog)window.registrarLog('zona_personajes_ocultos','Entrada a la zona de personajes ocultos');};
-$('secBack').onclick=()=>{state='menu';$('secret').hidden=true;$('menu').hidden=false;$('openSec').blur();};
+$('openSec').onclick=()=>{state='secret';syncGameMusic();$('menu').hidden=true;$('secret').hidden=false;$('secInput').value='';secSay('');secRender();window.scrollTo(0,0);if(!unlocked)$('secInput').focus();if(window.registrarLog)window.registrarLog('zona_personajes_ocultos','Entrada a la zona de personajes ocultos');};
+$('secBack').onclick=()=>{state='menu';syncGameMusic();$('secret').hidden=true;$('menu').hidden=false;$('openSec').blur();};
 function secTry(){const v=$('secInput').value.normalize('NFKC').replace(/[^A-Za-z0-9]/g,'').toUpperCase();
  if(v===SECRET_CODE){setUnlocked(true);secSay('¡Código correcto! Personajes desbloqueados.');beep(660,.12,'triangle',.05);beep(990,.2,'triangle',.05);}
  else{secSay(v?'Código incorrecto. Prueba otra vez.':'Escribe un código.',true);const el=$('secForm').parentNode;el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');beep(140,.2,'sawtooth',.05);$('secInput').select();}}
@@ -926,7 +977,11 @@ function readInput(p){
   i.l=i.l||ax<-.4||b(14);i.r=i.r||ax>.4||b(15);i.u=i.u||ay<-.5||b(12);i.d=i.d||ay>.5||b(13);
   const j=b(0)||b(3),a=b(2),s=b(1),x=b(5)||b(7),pp=padPrev[p];i.shield=i.shield||b(4)||b(6);
   if(j&&!pp.j)i.jump=true;if(a&&!pp.a)i.atk=true;if(s&&!pp.s)i.sp=true;if(x&&!pp.x)i.ult=true;const tn=b(8);if(tn&&!pp.tn)i.taunt=true;pp.tn=tn;pp.j=j;pp.a=a;pp.s=s;pp.x=x;}
- if(p===0&&touchOn){const T=touch;i.l=i.l||!!T.l;i.r=i.r||!!T.r;i.u=i.u||!!T.u;i.d=i.d||!!T.d;i.jump=i.jump||!!T.e.jump;i.atk=i.atk||!!T.e.atk;i.sp=i.sp||!!T.e.sp;i.ult=i.ult||!!T.e.ult;i.shield=i.shield||!!T.sh;i.dodge=i.dodge||!!T.e.dg;i.taunt=i.taunt||!!T.e.tn;}
+ if((p===0||window.onlineBattle?.getState().role==='guest'&&p===1)&&touchOn){const T=touch;i.l=i.l||!!T.l;i.r=i.r||!!T.r;i.u=i.u||!!T.u;i.d=i.d||!!T.d;i.jump=i.jump||!!T.e.jump;i.atk=i.atk||!!T.e.atk;i.sp=i.sp||!!T.e.sp;i.ult=i.ult||!!T.e.ult;i.shield=i.shield||!!T.sh;i.dodge=i.dodge||!!T.e.dg;i.taunt=i.taunt||!!T.e.tn;}
+ const onlineRole=window.onlineBattle?.getState().role;
+ if(onlineRole==='guest'&&p===0)return{l:false,r:false,u:false,d:false,jump:false,atk:false,sp:false,ult:false,shield:false,dodge:false,taunt:false};
+ if(onlineRole==='host'&&p===1)return onlineRemoteInput||{l:false,r:false,u:false,d:false,jump:false,atk:false,sp:false,ult:false,shield:false,dodge:false,taunt:false};
+ if(onlineRole==='guest'&&p===1)window.onlineBattle?.sendInput(i);
  return i;}
 
 /* ===================== estado ===================== */
@@ -935,8 +990,50 @@ let SC=('ontouchstart' in window||navigator.maxTouchPoints>0)?1.25:Math.min(2,Ma
 function setRes(){cv.width=Math.round(W*SC);cv.height=Math.round(H*SC);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';Q=SC>=1.5?2:SC>=1?1:0;}
 setRes();
 let koFx=[],glass=[],vb=null,TR=null,items=[],itemT=0,rush=null,surv=null,hiScore=0,ultFx=null,state='menu',fighters=[],projs=[],parts=[],rings=[],texts=[],shake=0,hitstop=0,count=0,winner=null,paused=false,last=0,startLives=3,stageIdx=0,flash=0,slowmo=0,tt=0;
+let onlineRemoteInput=null;
 const PCOL=['#ff6b5e','#4db8ff','#c070ff'];
 let actx=null;function beep(f,d,ty,v){try{if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.type=ty||'square';o.frequency.value=f;g.gain.value=v||.04;g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+d);o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+d);}catch(e){}}
+
+const menuMusic=$('menuMusic'),battleMusic=$('battleMusic');
+let musicMuted=false;
+try{musicMuted=localStorage.getItem('smash_music_muted')==='1';}catch(e){}
+menuMusic.volume=.32;battleMusic.volume=.32;
+
+function updateMusicButtons(){
+ ['menuMusicToggle','gameMusicToggle'].forEach(id=>{
+  const button=$(id);if(!button)return;
+  button.textContent=musicMuted?'🔇 Música':'🔊 Música';
+  button.setAttribute('aria-label',musicMuted?'Activar música':'Silenciar música');
+ });
+}
+
+async function playMusicTrack(track){
+ if(musicMuted||!track)return;
+ try{await track.play();}catch(e){/* The browser allows playback after the first user gesture. */}
+}
+
+function syncGameMusic(){
+ const battle=state==='play'||state==='count'||state==='pause'||state==='over';
+ const active=battle?battleMusic:menuMusic;
+ const inactive=battle?menuMusic:battleMusic;
+ inactive.pause();
+ if(!musicMuted&&document.querySelector('#app')&&!document.querySelector('#app').hidden)playMusicTrack(active);
+}
+
+function toggleGameMusic(){
+ musicMuted=!musicMuted;
+ try{localStorage.setItem('smash_music_muted',musicMuted?'1':'0');}catch(e){}
+ if(musicMuted){menuMusic.pause();battleMusic.pause();}
+ else syncGameMusic();
+ updateMusicButtons();
+}
+
+updateMusicButtons();
+document.addEventListener('pointerdown',()=>{syncGameMusic();},{once:true});
+document.addEventListener('keydown',()=>{syncGameMusic();},{once:true});
+new MutationObserver(()=>syncGameMusic()).observe($('app'),{attributes:true,attributeFilter:['hidden']});
+$('menuMusicToggle').addEventListener('click',toggleGameMusic);
+$('gameMusicToggle').addEventListener('click',toggleGameMusic);
 
 /* ---- particulas ---- */
 function pt(x,y,vx,vy,life,r,col,o){if(parts.length>(Q>=2?420:Q>=1?240:130))return;const p={x,y,vx,vy,life,max:life,r,col,g:0,add:false,ty:'dot',shr:false};if(o)Object.assign(p,o);parts.push(p);}
@@ -1005,6 +1102,45 @@ function ledgeStep(f,inp,pr,dt){
 function usedSecret(){return fighters.some(f=>f.team===0&&f.def.secret);}
 function loadHS(){try{return +localStorage.getItem('brawl_hs')||0;}catch(e){return 0;}}
 function saveHS(){try{if(!anyMod()&&!usedSecret()&&surv&&surv.score>hiScore){hiScore=surv.score;localStorage.setItem('brawl_hs',String(hiScore));}}catch(e){}}
+window.receiveOnlineInput=input=>{
+ onlineRemoteInput=input||null;
+};
+
+window.applyOnlineSnapshot=snapshot=>{
+ if(!snapshot||window.onlineBattle?.getState().role!=='guest')return;
+ state=snapshot.state||state;
+ count=snapshot.count??count;
+ winner=snapshot.winner===null||snapshot.winner===undefined?winner:(fighters.find(f=>f.p===snapshot.winner)||null);
+ slowmo=snapshot.slowmo||0;
+ if(Array.isArray(snapshot.fighters)){
+  snapshot.fighters.forEach(data=>{
+   const fighter=fighters.find(f=>f.p===data.p);
+   if(fighter)Object.assign(fighter,data);
+  });
+ }
+ if(Array.isArray(snapshot.projs)){
+  projs=snapshot.projs;
+ }
+ cam.x=snapshot.cam?.x??cam.x;
+ cam.y=snapshot.cam?.y??cam.y;
+ cam.z=snapshot.cam?.z??cam.z;
+ document.body.classList.add('online-game');
+};
+
+window.beginOnlineBattle=config=>{
+ mode='vs';mode2='hum';
+ sel[0]={c:config.hostSelection?.c??0,s:config.hostSelection?.s??0};
+ sel[1]={c:config.guestSelection?.c??1,s:config.guestSelection?.s??0};
+ stageSel=config.stage===3?3:(config.stage??0);
+ startLives=config.lives||3;
+ const livesSelect=$('lives');
+ if([2,3,5].includes(startLives))livesSelect.value=String(startLives);
+ [...$('stageSeg').children].forEach((b,i)=>b.classList.toggle('on',+b.dataset.i===stageSel));
+ refresh(0,true);refresh(1,true);applyMode();
+ document.body.classList.add('online-game');
+ startGame();
+};
+
 function startGame(){
  if(!testLevel)window.rewards?.beginMatch(mode);
  startLives=+$('lives').value;stageIdx=stageSel===3?Math.floor(Math.random()*ST.length):stageSel;
@@ -1023,9 +1159,10 @@ function startGame(){
  setupTraps();projs=[];parts=[];rings=[];texts=[];winner=null;ultFx=null;flash=0;slowmo=0;count=3.2;state=mode==='train'?'play':'count';paused=false;cam.x=480;cam.y=mode==='volley'?262:300;cam.z=1;
  $('trainBar').hidden=mode!=='train';$('hint').textContent=mode==='volley'?'Que la pelota toque el suelo rival. Ataque: pasa la red. Ataque hacia arriba: colocar. Saltar y atacar por encima de la red: rematar.':mode==='train'?'Cambia las opciones de arriba en cualquier momento. La línea amarilla es el recorrido real y la discontinua, el previsto si el muñeco no reacciona.':'Atacar sube el porcentaje del rival: cuanto más alto, más lejos sale despedido. Sácalo de la pantalla para quitarle una vida. La barra ULTRA se llena al golpear y al recibir golpes.';document.body.classList.toggle('training',mode==='train');
  $('menu').hidden=true;$('game').hidden=false;document.body.classList.add('ingame');window.scrollTo(0,0);beep(440,.1);
+ syncGameMusic();
 }
-function toMenu(){if(testLevel){testLevel=null;state='menu';$('game').hidden=true;openEditor();return;}state='menu';document.body.classList.remove('training');$('menu').hidden=false;$('game').hidden=true;document.body.classList.remove('ingame');}
-function togglePause(){if(state==='play'||state==='pause'){paused=!paused;state=paused?'pause':'play';}}
+function toMenu(){if(testLevel){testLevel=null;state='menu';$('game').hidden=true;openEditor();return;}state='menu';document.body.classList.remove('training','online-game');$('menu').hidden=false;$('game').hidden=true;document.body.classList.remove('ingame');syncGameMusic();}
+function togglePause(){if(state==='play'||state==='pause'){paused=!paused;state=paused?'pause':'play';syncGameMusic();}}
 $('go').onclick=startGame;cv.addEventListener('pointerdown',e=>{if(radialPointer(e))return;if(state==='over')startGame();});$('stkBtn').onclick=e=>{if(radial[0].open)closeRadial(0,false);else openRadial(0,'ptr');e.currentTarget.blur();};$('back').onclick=toMenu;$('pause').onclick=togglePause;
 
 function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
@@ -1688,8 +1825,8 @@ function drawEditor(){const cvs=$('edcv'),c=cvs.getContext('2d');if(!ed)return;c
  ed.traps.forEach(t=>{if(t.type==='grav')return;c.strokeStyle=TRAP[t.type].col;c.globalAlpha=.75;c.setLineDash([4,6]);c.lineWidth=1.5;c.beginPath();c.moveTo(t.bx,t.by-16);c.lineTo(t.x,t.y-(t.type==='gate'?55:6));c.stroke();c.setLineDash([]);c.globalAlpha=1;});
  ed.spawns.forEach((s,i)=>{c.fillStyle=PCOL[i];c.globalAlpha=.35;rr(c,s.x-15,s.y-52,30,52,10);c.fill();c.globalAlpha=1;c.strokeStyle=PCOL[i];c.lineWidth=2;rr(c,s.x-15,s.y-52,30,52,10);c.stroke();c.fillStyle='#ffffff';c.font='700 14px Chakra Petch,sans-serif';c.textAlign='center';c.fillText('J'+(i+1),s.x,s.y-22);});
  if(edDrag&&edDrag.mode==='draw'){const r=edRect(edDrag);c.fillStyle='rgba(255,178,61,.35)';c.strokeStyle='#ffb23d';c.lineWidth=2;c.fillRect(r.x,r.y,r.w,r.h||12);c.strokeRect(r.x,r.y,r.w,r.h||12);}}
-function openEditor(){state='editor';$('menu').hidden=true;$('game').hidden=true;$('editor').hidden=false;document.body.classList.remove('ingame','training');if(!ed)edSet(templateMap());fillMapLists();window.scrollTo(0,0);if(!storageOK)edSay('Este navegador no deja guardar: usa «Exportar código» para no perder tu mapa.');}
-function closeEditor(){state='menu';$('editor').hidden=true;$('menu').hidden=false;fillMapLists();}
+function openEditor(){state='editor';syncGameMusic();$('menu').hidden=true;$('game').hidden=true;$('editor').hidden=false;document.body.classList.remove('ingame','training');if(!ed)edSet(templateMap());fillMapLists();window.scrollTo(0,0);if(!storageOK)edSay('Este navegador no deja guardar: usa «Exportar código» para no perder tu mapa.');}
+function closeEditor(){state='menu';syncGameMusic();$('editor').hidden=true;$('menu').hidden=false;fillMapLists();}
 function edRead(){ed.name=($('edName').value.trim()||'Mi mapa').slice(0,24);ed.theme=+$('edTheme').value;return cleanMap(ed);}
 function initEditor(){
  $('edTools').innerHTML=ED_TOOLS.map(t=>'<button type="button" class="tool'+(t[0]===edTool?' on':'')+'" data-t="'+t[0]+'">'+t[1]+'</button>').join('');
@@ -2106,7 +2243,7 @@ function frame(ts){
   if(state==='count'){count-=dt;if(count<=0)state='play';fighters.forEach(f=>{f.t+=dt;});}
   else if(state==='play'||state==='over'){
    if(hitstop>0)hitstop-=dt;
-   else if(state==='play'){const ul=fighters.find(f=>f.act&&f.act.ult&&f.act.t<.55);
+   else if(state==='play'&&window.onlineBattle?.getState().role!=='guest'){const ul=fighters.find(f=>f.act&&f.act.ult&&f.act.t<.55);
     fighters.slice().forEach(f=>{if(!f.dead&&(!ul||f===ul))step(f,dt);});
     if(!ul){stepProjs(dt);itemsStep(dt);trapsStep(dt);if(mode==='volley'){if(state==='play')volleyStep(dt);}else if(mode==='train')trainStep(dt);else if(mode==='surv')survStep(dt);else if(mode==='boss'&&state==='play')rushStep(dt);}
     if(!isDuel())fighters=fighters.filter(f=>!(f.team===1&&f.dead));}
@@ -2124,6 +2261,19 @@ function frame(ts){
  }
  for(const k in edge)edge[k]=false;touch.e={};
  {const tu=$('tult');if(tu&&fighters[0])tu.classList.toggle('ready',fighters[0].ult>=100);}
+ const onlineRole=window.onlineBattle?.getState().role;
+ if(onlineRole==='host'){
+  window.onlineBattle.publishState({
+   state,count,winner:winner?.p??null,slowmo,
+   cam:{x:cam.x,y:cam.y,z:cam.z},
+   fighters:fighters.map(f=>({
+    p:f.p,x:f.x,y:f.y,vx:f.vx,vy:f.vy,pct:f.pct,stocks:f.stocks,dead:f.dead,
+    dir:f.dir,ground:f.ground,shielding:f.shielding,shield:f.shield,act:f.act,
+    giant:f.giant,scale:f.scale,team:f.team,ult:f.ult,hold:f.hold,ledge:f.ledge,roll:f.roll
+   })),
+   projs:projs.map(p=>({x:p.x,y:p.y,vx:p.vx,vy:p.vy,r:p.r,life:p.life,col:p.col,dir:p.dir}))
+  });
+ }
  requestAnimationFrame(frame);
 }
 initEditor();
@@ -2205,6 +2355,16 @@ requestAnimationFrame(frame);
   let websiteBlockStatus = null
   let currentUserIsAdmin = false
   let progress = { gems: 0, unlocked_characters: ['fox', 'otter'], completed_matches: 0 }
+  let onlineChannel = null
+  let onlineRole = null
+  let onlineCode = ''
+  let onlineGuestId = null
+  let onlineHostId = null
+  let onlineReady = false
+  let onlineGuestReady = false
+  let onlineSelections = { host: { c: 0, s: 0 }, guest: { c: 1, s: 0 } }
+  let onlineSnapshotTimer = 0
+  let onlineInputTimer = 0
 
   const setAuthMessage = (message, error = false) => {
     authMessage.textContent = message
@@ -2310,8 +2470,231 @@ requestAnimationFrame(frame);
   const removeRealtimeChannels = async () => {
     if (adminAbuseChannel) await supabase.removeChannel(adminAbuseChannel)
     if (gameBanChannel) await supabase.removeChannel(gameBanChannel)
+    if (onlineChannel) await supabase.removeChannel(onlineChannel)
     adminAbuseChannel = null
     gameBanChannel = null
+    onlineChannel = null
+  }
+
+  const onlineStatus = document.querySelector('#onlineStatus')
+  const onlineCodeInput = document.querySelector('#onlineCode')
+  const onlineChatLog = document.querySelector('#onlineChatLog')
+  const onlineGameChatLog = document.querySelector('#onlineGameChatLog')
+  const onlineChatInput = document.querySelector('#onlineChatInput')
+  const onlineGameChatInput = document.querySelector('#onlineGameChatInput')
+
+  const setOnlineStatus = (message, error = false) => {
+    onlineStatus.textContent = message
+    onlineStatus.classList.toggle('error', error)
+  }
+
+  const appendOnlineChat = (name, text) => {
+    for (const log of [onlineChatLog, onlineGameChatLog]) {
+      if (!log) continue
+      const row = document.createElement('div')
+      const sender = document.createElement('b')
+      sender.textContent = `${name}: `
+      row.append(sender, document.createTextNode(text))
+      log.append(row)
+      log.scrollTop = log.scrollHeight
+    }
+  }
+
+  const onlineName = () => window.currentLogin?.email
+    ? window.currentLogin.email.split('@')[0]
+    : 'Invitado'
+
+  const roomCode = () => onlineCodeInput.value.trim().replace(/[^A-Za-z0-9]/g, '').toUpperCase()
+
+  const leaveOnlineRoom = async () => {
+    if (onlineChannel) {
+      try {
+        await onlineChannel.send({ type: 'broadcast', event: 'leave', payload: { user: onlineName() } })
+      } catch (_) {}
+      await supabase.removeChannel(onlineChannel)
+    }
+    onlineChannel = null
+    onlineRole = null
+    onlineCode = ''
+    onlineGuestId = null
+    onlineGuestReady = false
+    onlineReady = false
+    document.body.classList.remove('online-game')
+    document.querySelector('#onlineReady').hidden = true
+    document.querySelector('#onlineReady').disabled = false
+    document.querySelector('#onlineReady').textContent = 'Estoy listo'
+    document.querySelector('#onlineStart').hidden = true
+    document.querySelector('#onlineStart').disabled = false
+    document.querySelector('#onlineLeave').hidden = true
+    setOnlineStatus('Has salido de la sala.')
+  }
+
+  const connectOnlineRoom = async (code, role) => {
+    await leaveOnlineRoom()
+    onlineCode = code
+    onlineRole = role
+    onlineHostId = role === 'host' ? window.currentLogin?.id : null
+    onlineChannel = supabase.channel(`smash-room-${code}`, {
+      config: { broadcast: { self: false }, presence: { key: window.currentLogin?.id || 'guest' } }
+    })
+    onlineChannel
+      .on('broadcast', { event: 'chat' }, ({ payload }) => appendOnlineChat(payload.name, payload.text))
+      .on('broadcast', { event: 'selection' }, ({ payload }) => {
+        if (payload.role === 'guest') onlineSelections.guest = payload.selection
+        if (payload.role === 'host') onlineSelections.host = payload.selection
+      })
+      .on('broadcast', { event: 'joined' }, ({ payload }) => {
+        if (onlineRole === 'host') {
+          onlineGuestId = payload.userId
+          onlineChannel.send({
+            type: 'broadcast',
+            event: 'room',
+            payload: { hostId: onlineHostId, guestId: onlineGuestId }
+          })
+          document.querySelector('#onlineReady').hidden = true
+          document.querySelector('#onlineStart').hidden = false
+          document.querySelector('#onlineStart').disabled = true
+          setOnlineStatus(`Rival conectado: ${payload.name}. Esperando que esté listo.`)
+        }
+      })
+      .on('broadcast', { event: 'ready' }, ({ payload }) => {
+        if (onlineRole === 'host' && payload.ready) {
+          onlineGuestReady = true
+          document.querySelector('#onlineStart').disabled = false
+          setOnlineStatus('Ambos jugadores están listos.')
+        }
+      })
+      .on('broadcast', { event: 'start' }, ({ payload }) => {
+        if (onlineRole === 'guest') {
+          window.beginOnlineBattle({
+            role: 'guest',
+            hostSelection: payload.hostSelection,
+            guestSelection: payload.guestSelection,
+            lives: payload.lives,
+            stage: payload.stage
+          })
+        }
+      })
+      .on('broadcast', { event: 'input' }, ({ payload }) => {
+        if (onlineRole === 'host') window.receiveOnlineInput?.(payload.input)
+      })
+      .on('broadcast', { event: 'state' }, ({ payload }) => {
+        if (onlineRole === 'guest') window.applyOnlineSnapshot?.(payload)
+      })
+      .on('broadcast', { event: 'leave' }, ({ payload }) => {
+        if (onlineRole === 'host') {
+          onlineGuestId = null
+          onlineGuestReady = false
+          document.querySelector('#onlineStart').disabled = true
+          setOnlineStatus(`${payload.user} salió de la sala.`)
+        } else {
+          setOnlineStatus('El anfitrión salió de la sala.')
+        }
+      })
+      .subscribe(async (status) => {
+        if (status === 'SUBSCRIBED') {
+          document.querySelector('#onlineLeave').hidden = false
+          if (role === 'guest') {
+            await onlineChannel.send({
+              type: 'broadcast',
+              event: 'joined',
+              payload: { userId: window.currentLogin?.id, name: onlineName() }
+            })
+            document.querySelector('#onlineReady').hidden = false
+            setOnlineStatus(`Unido a la sala ${code}. Elige tu criatura y pulsa listo.`)
+          } else {
+            setOnlineStatus(`Sala ${code} creada. Comparte este código con tu rival.`)
+          }
+          onlineCodeInput.value = code
+        }
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          setOnlineStatus('No se pudo conectar con Realtime.', true)
+        }
+      })
+  }
+
+  const sendOnlineChat = async (input) => {
+    const text = input.value.trim()
+    if (!text || !onlineChannel) return
+    await onlineChannel.send({ type: 'broadcast', event: 'chat', payload: { name: onlineName(), text } })
+    appendOnlineChat(onlineName(), text)
+    input.value = ''
+  }
+
+  document.querySelector('#onlineCreate').addEventListener('click', async () => {
+    const code = Math.random().toString(36).slice(2, 8).toUpperCase()
+    try {
+      await connectOnlineRoom(code, 'host')
+    } catch (error) {
+      setOnlineStatus(error.message, true)
+    }
+  })
+
+  document.querySelector('#onlineJoin').addEventListener('click', async () => {
+    const code = roomCode()
+    if (code.length < 4) {
+      setOnlineStatus('Introduce un código válido de al menos 4 caracteres.', true)
+      return
+    }
+    await connectOnlineRoom(code, 'guest')
+  })
+
+  document.querySelector('#onlineLeave').addEventListener('click', leaveOnlineRoom)
+
+  document.querySelector('#onlineReady').addEventListener('click', async () => {
+    onlineReady = true
+    const button = document.querySelector('#onlineReady')
+    button.disabled = true
+    button.textContent = 'Listo'
+    await onlineChannel?.send({ type: 'broadcast', event: 'ready', payload: { ready: true } })
+  })
+
+  document.querySelector('#onlineStart').addEventListener('click', () => {
+    if (onlineRole !== 'host' || !onlineGuestId || !onlineGuestReady) return
+    const lives = +document.querySelector('#lives').value
+    const stage = document.querySelector('#stageSeg')?.querySelector('.on')?.dataset.i
+    const payload = {
+      hostSelection: onlineSelections.host,
+      guestSelection: onlineSelections.guest,
+      lives,
+      stage: stage === '3' ? 3 : +stage || 0
+    }
+    onlineChannel.send({ type: 'broadcast', event: 'start', payload })
+    window.beginOnlineBattle({ role: 'host', ...payload })
+  })
+
+  document.querySelector('#onlineChatSend').addEventListener('click', () => sendOnlineChat(onlineChatInput))
+  onlineChatInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') sendOnlineChat(onlineChatInput)
+  })
+  document.querySelector('#onlineGameChatSend').addEventListener('click', () => sendOnlineChat(onlineGameChatInput))
+  onlineGameChatInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') sendOnlineChat(onlineGameChatInput)
+  })
+
+  window.onlineBattle = {
+    getState: () => ({ role: onlineRole, code: onlineCode }),
+    updateSelection: (role, selection) => {
+      if (!onlineChannel) return
+      if (role === 'host') onlineSelections.host = selection
+      if (role === 'guest') onlineSelections.guest = selection
+      onlineChannel.send({ type: 'broadcast', event: 'selection', payload: { role, selection } })
+    },
+    sendInput: (input) => {
+      if (onlineRole === 'guest' && onlineChannel) {
+        const now = performance.now()
+        if (now - onlineInputTimer < 34) return
+        onlineInputTimer = now
+        onlineChannel.send({ type: 'broadcast', event: 'input', payload: { input } })
+      }
+    },
+    publishState: (snapshot) => {
+      if (onlineRole !== 'host' || !onlineChannel) return
+      const now = performance.now()
+      if (now - onlineSnapshotTimer < 50) return
+      onlineSnapshotTimer = now
+      onlineChannel.send({ type: 'broadcast', event: 'state', payload: snapshot })
+    }
   }
 
   const renderAdminAbuseEvent = (event) => {

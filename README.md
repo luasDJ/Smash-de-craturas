@@ -18,3 +18,15 @@
 El panel aparece solo para cuentas añadidas a `game_admins`. Permite otorgar gemas/personajes, bloquear o desbloquear cuentas registradas por correo, bloquear toda la web mostrando un motivo y publicar un anuncio en vivo con audio opcional. Un administrador autorizado puede seguir entrando para desbloquear la web. Los bloqueos de cuentas se aplican en las funciones de Supabase y se notifican a las sesiones abiertas. Los avisos usan Supabase Realtime; la música se guarda en el bucket `admin-abuse-music` (máximo 10 MB por archivo; MP3, OGG, WAV o M4A). Cada jugador debe pulsar reproducir en el control de audio.
 
 `SMASH26` desbloquea los personajes ocultos; no es una credencial administrativa porque el código del juego es público. No configures la `service_role` key en la web; la clave publicable del cliente es suficiente.
+
+## Combate y chat online
+
+El combate online usa canales Broadcast de Supabase Realtime. No hace falta crear tablas nuevas para las salas o el chat:
+
+1. Habilita **Realtime** en el proyecto Supabase.
+2. Mantén habilitado Broadcast para los canales públicos del cliente.
+3. Uno de los jugadores pulsa **Crear sala** y comparte el código.
+4. El otro pulsa **Unirse**, elige personaje y pulsa **Estoy listo**.
+5. El anfitrión pulsa **Iniciar combate** cuando el rival esté listo.
+
+El chat se mantiene dentro de la sala y también aparece durante el combate. Las salas y mensajes son temporales: no requieren base de datos ni se conservan al salir.
