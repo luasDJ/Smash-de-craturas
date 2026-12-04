@@ -205,6 +205,18 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
 .online-game-chat .online-chat-log{height:88px}
 .online-game-chat .online-chat{grid-template-columns:minmax(0,1fr) auto}
 .music-button{min-width:42px}
+.pre-menu{min-height:calc(100dvh - 40px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:24px}
+.pre-menu[hidden]{display:none!important}
+.pre-menu h1{font-size:clamp(42px,9vw,82px);text-transform:uppercase;text-shadow:0 8px 30px rgba(255,178,61,.18)}
+.pre-menu-actions{display:flex;flex-direction:column;width:min(280px,80vw);gap:12px}
+.pre-menu-actions button{border:2px solid var(--line);border-radius:8px;padding:14px 20px;font:700 22px var(--display);cursor:pointer}
+.pre-menu-actions .play-button{background:var(--accent);border-color:var(--accent);color:#17120a}
+.pre-menu-actions .credits-button{background:var(--panel);color:var(--fg)}
+.credits-card{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:10px;padding:22px 28px;min-width:min(380px,80vw)}
+.credits-card[hidden]{display:none}
+.credits-card h2{font:700 26px var(--display);margin:0 0 12px;color:var(--accent)}
+.credits-card p{margin:7px 0;font-size:16px}
+.credits-card button{margin-top:12px}
 </style>
 
 <section id="websiteBlockScreen" class="website-block-screen" role="alert" aria-live="assertive">
@@ -239,6 +251,19 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
 </section>
 
 <div class="wrap" id="app" hidden>
+  <section id="preMenu" class="pre-menu" aria-label="Menú principal">
+    <h1>Smash de Criaturas</h1>
+    <div class="pre-menu-actions" id="preMenuActions">
+      <button type="button" class="play-button" id="preMenuPlay">Jugar</button>
+      <button type="button" class="credits-button" id="preMenuCredits">Créditos</button>
+    </div>
+    <div class="credits-card" id="creditsCard" hidden>
+      <h2>Créditos</h2>
+      <p>Hecho por <b>Óliver</b> y <b>Lucas Sanchez</b></p>
+      <p>Bug Finder: <b>Rúben Mnatsakanyan</b></p>
+      <button type="button" class="ghost" id="creditsBack">Volver</button>
+    </div>
+  </section>
   <div class="profile-bar">
     <button id="profileButton" class="profile-button" type="button" aria-label="Perfil" aria-expanded="false">👤</button>
     <div id="profileMenu" class="profile-menu" hidden>
@@ -252,12 +277,12 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
     <p id="adminAbuseMessage"></p>
     <audio id="adminAbuseAudio" loop preload="none" hidden></audio>
   </aside>
-  <header>
+  <header id="appHeader" hidden>
     <h1>Smash de Criaturas</h1>
     <p>Combate de plataformas para 1 o 2 jugadores. 20 criaturas originales, cada una con 4 skins y cada skin con su propio efecto especial. Modos Versus, Relevo, Supervivencia, Boss Rush, Vóley y Entrenamiento, con editor de escenarios, trampas, sobrecarga ULTRA, pegatinas, amuletos, modificadores, objetos locos, burlas, agarre al borde, escudo y voltereta de esquiva.</p>
   </header>
 
-  <section id="menu" class="wrap" style="gap:16px">
+  <section id="menu" class="wrap" style="gap:16px" hidden>
     <div class="players">
       <div class="pl" id="pl0"></div>
       <div class="pl" id="pl1"></div>
@@ -522,7 +547,7 @@ const D=[
 {id:'mushroom',name:'Esporín',type:'Hongo',w:1.0,spd:.92,jmp:1.0,pow:1.0,sp:{kind:'proj',name:'Espora saltarina',dmg:7,kb:5.5,speed:430,life:1.1,size:12,ang:35,cd:.85},base:{c1:'#e56e7d',c2:'#ffe3aa',c3:'#704b45'},bm:'poison',th:['selva','sakura','espinas'],ult:'Nube de esporas'}
 ];
 /* ---- personajes ocultos: aparte de los normales, se desbloquean con código ---- */
-const BASE_N=D.length,SECRET_CODE='SMASH26';
+const BASE_N=D.length,SECRET_CODE='SMASH27';
 D.push(
 {id:'secret_mouse',art:'mouse',secret:true,name:'Zapo',type:'Eléctrico',w:.8,spd:1.3,jmp:1.1,pow:99999999999999999999999999999999999999999999999,sp:{kind:'dash',name:'Rayo veloz',dmg:999999999999999999999999999,kb:6,speed:1999,dur:.26,ang:30,cd:.9},base:{c1:'#b6e03c',c2:'#FC03CA',c3:'#FC03CA'},bm:'agile',th:['tormenta','plasma','mecanica'],ult:'Trueno final'},
 {id:'secret_bird',art:'ronin',secret:true,name:'HACKER SOLO LUCAS',type:'Admin',w:50,spd:1.27,jmp:1.2,pow:999,sp:{kind:'up',name:'Picado ascendente',dmg:999,kb:6,up:760,ang:80,cd:1.0},base:{c1:'#09D937',c2:'#03FCBA',c3:'#000000'},bm:'agile',th:[],ult:'Huracán'}
@@ -962,7 +987,7 @@ function buildPanel(p){
  $('skin'+p).onclick=e=>{const b=e.target.closest('.sk');if(b){sel[p].s=+b.dataset.s;refresh(p,true);}};
  $('rnd'+p).onclick=()=>{const ids=selectableIndices();const r=()=>({c:ids[Math.floor(Math.random()*ids.length)],s:Math.floor(Math.random()*4)});if(mode==='tag'){team[p].forEach(q=>Object.assign(q,r()));Object.assign(sel[p],team[p][slot[p]]);}else Object.assign(sel[p],r());refresh(p,true);};
 }
-function refresh(p,full){
+function refresh(p,full,broadcast=true){
  if(!D[sel[p].c].skins[sel[p].s]){sel[p].s=0;full=true;}
  $('secbox'+p).hidden=!unlocked;
  const d=D[sel[p].c],sk=d.skins[sel[p].s];
@@ -978,10 +1003,13 @@ function refresh(p,full){
   '<div class="bars"><span>Peso</span>'+bar(d.w)+'<span>Velocidad</span>'+bar(d.spd)+'<span>Salto</span>'+bar(d.jmp)+'<span>Fuerza</span>'+bar(d.pow)+'</div>';
  if(p===1){[...$('seg1').children].forEach(b=>b.classList.toggle('on',b.dataset.m===mode2));$('pl1').style.opacity=(!isDuel()&&mode2==='none')?.45:1;}
  const onlineRole=window.onlineBattle?.getState().role;
- if(onlineRole==='host'&&p===0)window.onlineBattle.updateSelection('host',{c:sel[0].c,s:sel[0].s});
- if(onlineRole==='guest'&&p===1)window.onlineBattle.updateSelection('guest',{c:sel[1].c,s:sel[1].s});
+ if(broadcast&&onlineRole==='host'&&p===0)window.onlineBattle.updateSelection('host',{c:sel[0].c,s:sel[0].s});
+ if(broadcast&&onlineRole==='guest'&&p===1)window.onlineBattle.updateSelection('guest',{c:sel[1].c,s:sel[1].s});
 }
 buildPanel(0);buildPanel(1);refresh(0,true);refresh(1,true);
+$('preMenuPlay').onclick=()=>{$('preMenu').hidden=true;$('appHeader').hidden=false;$('menu').hidden=false;window.scrollTo(0,0);};
+$('preMenuCredits').onclick=()=>{$('preMenuActions').hidden=true;$('creditsCard').hidden=false;};
+$('creditsBack').onclick=()=>{$('creditsCard').hidden=true;$('preMenuActions').hidden=false;};
 $('stageSeg').innerHTML=ST.map((s,i)=>'<button type="button" data-i="'+i+'">'+s.n+'</button>').join('')+'<button type="button" data-i="3">Aleatorio</button>';
 $('stageSeg').onclick=e=>{const i=e.target.dataset.i;if(i!==undefined){stageSel=+i;[...$('stageSeg').children].forEach(b=>b.classList.toggle('on',+b.dataset.i===stageSel));}};
 $('stageSeg').firstChild.classList.add('on');
@@ -1053,7 +1081,7 @@ function readInput(p){
  if(radial[p]&&radial[p].open&&radial[p].src!=='ptr')return{l:false,r:false,u:false,d:false,jump:false,atk:false,sp:false,ult:false,shield:false,dodge:false,taunt:false};
  const onlineRole=window.onlineBattle?.getState().role;
  if(onlineRole==='guest'&&p===0)return{l:false,r:false,u:false,d:false,jump:false,atk:false,sp:false,ult:false,shield:false,dodge:false,taunt:false};
- if(onlineRole==='host'&&p===1)return onlineRemoteInput||{l:false,r:false,u:false,d:false,jump:false,atk:false,sp:false,ult:false,shield:false,dodge:false,taunt:false};
+ if(onlineRole==='host'&&p===1)return (performance.now()-onlineRemoteInputAt<350&&onlineRemoteInput)||{l:false,r:false,u:false,d:false,jump:false,atk:false,sp:false,ult:false,shield:false,dodge:false,taunt:false};
  const inputPlayer=onlineRole==='guest'&&p===1?0:p;
  const K=KM[inputPlayer],i={l:!!keys[K.l],r:!!keys[K.r],u:!!keys[K.u],d:!!keys[K.d],jump:!!edge[K.u],atk:!!edge[K.a],sp:!!edge[K.s],ult:!!edge[K.x],shield:!!keys[K.sh],dodge:!!edge[K.dg],taunt:!!edge[K.tn]};
  const pd=pads()[inputPlayer];
@@ -1071,7 +1099,7 @@ let SC=1,Q=1,VIG=null,fpsAvg=.016,lastAdj=0;
 function setRes(){cv.width=Math.round(W*SC);cv.height=Math.round(H*SC);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';Q=SC>=1.5?2:SC>=1?1:0;}
 setRes();
 let koFx=[],glass=[],vb=null,TR=null,items=[],itemT=0,rush=null,surv=null,hiScore=0,ultFx=null,state='menu',fighters=[],projs=[],parts=[],rings=[],texts=[],shake=0,hitstop=0,count=0,winner=null,paused=false,last=0,startLives=3,stageIdx=0,flash=0,slowmo=0,tt=0;
-let onlineRemoteInput=null;
+let onlineRemoteInput=null,onlineRemoteInputAt=0;
 function displayPlayerIndex(p){return window.onlineBattle?.getState().role==='guest'&&p<2?1-p:p;}
 function playerLabel(p){return'J'+(displayPlayerIndex(p)+1);}
 const PCOL=['#ff6b5e','#4db8ff','#c070ff'];
@@ -1201,6 +1229,7 @@ function loadHS(){try{return +localStorage.getItem('brawl_hs')||0;}catch(e){retu
 function saveHS(){try{if(!anyMod()&&!usedSecret()&&surv&&surv.score>hiScore){hiScore=surv.score;localStorage.setItem('brawl_hs',String(hiScore));}}catch(e){}}
 window.receiveOnlineInput=input=>{
  onlineRemoteInput=input||null;
+ onlineRemoteInputAt=performance.now();
 };
 
 window.applyOnlineSnapshot=snapshot=>{
@@ -1255,10 +1284,10 @@ function startGame(){
   else{hiScore=loadHS();surv={wave:0,queue:0,bossPending:false,spawnT:0,wait:1.2,score:0,kills:0,banner:null,clearing:false};}}
  setupTraps();projs=[];parts=[];rings=[];texts=[];winner=null;ultFx=null;flash=0;slowmo=0;count=3.2;state=mode==='train'?'play':'count';paused=false;cam.x=480;cam.y=mode==='volley'?262:300;cam.z=1;
  $('trainBar').hidden=mode!=='train';$('hint').textContent=mode==='volley'?'Que la pelota toque el suelo rival. Ataque: pasa la red. Ataque hacia arriba: colocar. Saltar y atacar por encima de la red: rematar.':mode==='train'?'Cambia las opciones de arriba en cualquier momento. La línea amarilla es el recorrido real y la discontinua, el previsto si el muñeco no reacciona.':'Atacar sube el porcentaje del rival: cuanto más alto, más lejos sale despedido. Sácalo de la pantalla para quitarle una vida. La barra ULTRA se llena al golpear y al recibir golpes.';document.body.classList.toggle('training',mode==='train');
- $('menu').hidden=true;$('game').hidden=false;document.body.classList.add('ingame');window.scrollTo(0,0);beep(440,.1);
+ $('menu').hidden=true;$('game').hidden=false;$('appHeader').hidden=true;document.body.classList.add('ingame');window.scrollTo(0,0);beep(440,.1);
  syncGameMusic();
 }
-function toMenu(){window.rewards?.discardMatchRecording();if(testLevel){testLevel=null;state='menu';$('game').hidden=true;openEditor();return;}state='menu';document.body.classList.remove('training','online-game');$('menu').hidden=false;$('game').hidden=true;document.body.classList.remove('ingame');syncGameMusic();}
+function toMenu(){window.rewards?.discardMatchRecording();if(testLevel){testLevel=null;state='menu';$('game').hidden=true;openEditor();return;}state='menu';document.body.classList.remove('training','online-game');$('preMenu').hidden=true;$('appHeader').hidden=false;$('menu').hidden=false;$('game').hidden=true;document.body.classList.remove('ingame');syncGameMusic();}
 function togglePause(){if(state==='play'||state==='pause'){paused=!paused;state=paused?'pause':'play';syncGameMusic();}}
 $('go').onclick=startGame;cv.addEventListener('pointerdown',e=>{if(radialPointer(e))return;if(state==='over')startGame();});$('stkBtn').onclick=e=>{if(radial[0].open)closeRadial(0,false);else openRadial(0,'ptr');e.currentTarget.blur();};$('back').onclick=toMenu;$('pause').onclick=togglePause;
 
@@ -2343,6 +2372,9 @@ function frame(ts){
  else if(state==='editor'){drawEditor();}
  else if(state==='secret'){}
  else{
+  if(window.onlineBattle?.getState().role==='guest'&&(state==='play'||state==='count')){
+   readInput(1);
+  }
   if(state==='over'){const ps=pads();ps.forEach(pd=>{if(pd.buttons[9]&&pd.buttons[9].pressed&&!padPrev.o){padPrev.o=1;startGame();}if(pd.buttons[1]&&pd.buttons[1].pressed)toMenu();});if(!ps.some(pd=>pd.buttons[9]&&pd.buttons[9].pressed))padPrev.o=0;}
   if(state==='count'){count-=dt;if(count<=0)state='play';fighters.forEach(f=>{f.t+=dt;});}
   else if(state==='play'||state==='over'){
@@ -2656,8 +2688,33 @@ requestAnimationFrame(frame);
     onlineChannel
       .on('broadcast', { event: 'chat' }, ({ payload }) => appendOnlineChat(payload.name, payload.text))
       .on('broadcast', { event: 'selection' }, ({ payload }) => {
-        if (payload.role === 'guest') onlineSelections.guest = payload.selection
-        if (payload.role === 'host') onlineSelections.host = payload.selection
+        if (payload.role === 'guest') {
+          onlineSelections.guest = payload.selection
+          if (onlineRole === 'host') {
+            sel[1] = payload.selection
+            refresh(1, true, false)
+          }
+        }
+        if (payload.role === 'host') {
+          onlineSelections.host = payload.selection
+          if (onlineRole === 'guest') {
+            sel[0] = payload.selection
+            refresh(0, true, false)
+          }
+        }
+      })
+      .on('broadcast', { event: 'room' }, ({ payload }) => {
+        if (onlineRole !== 'guest') return
+        if (payload.hostSelection) {
+          onlineSelections.host = payload.hostSelection
+          sel[0] = payload.hostSelection
+          refresh(0, true, false)
+        }
+        if (payload.guestSelection) {
+          onlineSelections.guest = payload.guestSelection
+          sel[1] = payload.guestSelection
+          refresh(1, true, false)
+        }
       })
       .on('broadcast', { event: 'joined' }, ({ payload }) => {
         if (onlineRole === 'host') {
@@ -2665,7 +2722,12 @@ requestAnimationFrame(frame);
           onlineChannel.send({
             type: 'broadcast',
             event: 'room',
-            payload: { hostId: onlineHostId, guestId: onlineGuestId }
+            payload: {
+              hostId: onlineHostId,
+              guestId: onlineGuestId,
+              hostSelection: onlineSelections.host,
+              guestSelection: onlineSelections.guest
+            }
           })
           document.querySelector('#onlineReady').hidden = true
           document.querySelector('#onlineStart').hidden = false
@@ -2716,9 +2778,11 @@ requestAnimationFrame(frame);
               event: 'joined',
               payload: { userId: window.currentLogin?.id, name: onlineName() }
             })
+            window.onlineBattle?.updateSelection('guest', sel[1])
             document.querySelector('#onlineReady').hidden = false
             setOnlineStatus(`Unido a la sala ${code}. Elige tu criatura y pulsa listo.`)
           } else {
+            window.onlineBattle?.updateSelection('host', sel[0])
             setOnlineStatus(`Sala ${code} creada. Comparte este código con tu rival.`)
           }
           onlineCodeInput.value = code
@@ -2799,7 +2863,7 @@ requestAnimationFrame(frame);
     sendInput: (input) => {
       if (onlineRole === 'guest' && onlineChannel) {
         const now = performance.now()
-        if (now - onlineInputTimer < 34) return
+        if (now - onlineInputTimer < 16) return
         onlineInputTimer = now
         onlineChannel.send({ type: 'broadcast', event: 'input', payload: { input } })
       }
