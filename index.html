@@ -212,7 +212,7 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
 </section>
 
 <audio id="menuMusic" loop preload="auto" src="Super%20Smash%20Bros%20Ultimate%20Theme%20-%20Lifelight%20With%20Lyrics%20-%20Digital%20Gator.mp3"></audio>
-<audio id="battleMusic" loop preload="auto" src="Never%20Be%20Alone%20(FNAF4%20Song)%20-%20Shadrow%20-%20Shadrow.mp3"></audio>
+<audio id="battleMusic" loop preload="none" src="Never%20Be%20Alone%20(FNAF4%20Song)%20-%20Shadrow%20-%20Shadrow.mp3"></audio>
 
 <section id="authScreen" class="auth-screen" aria-label="Inicio de sesión">
   <div class="auth-card">
@@ -1017,7 +1017,9 @@ function syncGameMusic(){
  const active=battle?battleMusic:menuMusic;
  const inactive=battle?menuMusic:battleMusic;
  inactive.pause();
- if(!musicMuted&&document.querySelector('#app')&&!document.querySelector('#app').hidden)playMusicTrack(active);
+ const app=document.querySelector('#app');
+ if(!app||app.hidden){active.pause();return;}
+ if(!musicMuted)playMusicTrack(active);
 }
 
 function toggleGameMusic(){
@@ -1029,8 +1031,8 @@ function toggleGameMusic(){
 }
 
 updateMusicButtons();
-document.addEventListener('pointerdown',()=>{syncGameMusic();},{once:true});
-document.addEventListener('keydown',()=>{syncGameMusic();},{once:true});
+document.addEventListener('pointerdown',()=>{if(!$('app').hidden)syncGameMusic();});
+document.addEventListener('keydown',()=>{if(!$('app').hidden)syncGameMusic();});
 new MutationObserver(()=>syncGameMusic()).observe($('app'),{attributes:true,attributeFilter:['hidden']});
 $('menuMusicToggle').addEventListener('click',toggleGameMusic);
 $('gameMusicToggle').addEventListener('click',toggleGameMusic);
