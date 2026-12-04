@@ -205,7 +205,7 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
 .online-game-chat .online-chat-log{height:88px}
 .online-game-chat .online-chat{grid-template-columns:minmax(0,1fr) auto}
 .music-button{min-width:42px}
-.pre-menu{min-height:calc(100dvh - 40px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:24px}
+.pre-menu{min-height:calc(100dvh - 40px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:24px;padding:24px;background:linear-gradient(rgba(7,10,17,.5),rgba(7,10,17,.72)),url("images%20(1).jpeg") center/cover no-repeat;border:1px solid var(--line);border-radius:10px}
 .pre-menu[hidden]{display:none!important}
 .pre-menu h1{font-size:clamp(42px,9vw,82px);text-transform:uppercase;text-shadow:0 8px 30px rgba(255,178,61,.18)}
 .pre-menu-actions{display:flex;flex-direction:column;width:min(280px,80vw);gap:12px}
@@ -217,6 +217,9 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
 .credits-card h2{font:700 26px var(--display);margin:0 0 12px;color:var(--accent)}
 .credits-card p{margin:7px 0;font-size:16px}
 .credits-card button{margin-top:12px}
+#gameOverActions{position:fixed;top:max(58px,calc(env(safe-area-inset-top,0px) + 52px));left:50%;transform:translateX(-50%);z-index:8}
+#gameOverActions[hidden]{display:none}
+#gameOverMenu{background:var(--accent);border:1px solid var(--accent);border-radius:5px;padding:8px 14px;color:#17120a;font:700 14px var(--display);cursor:pointer;box-shadow:0 3px 14px #0009}
 </style>
 
 <section id="websiteBlockScreen" class="website-block-screen" role="alert" aria-live="assertive">
@@ -279,7 +282,7 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
   </aside>
   <header id="appHeader" hidden>
     <h1>Smash de Criaturas</h1>
-    <p>Combate de plataformas para 1 o 2 jugadores. 20 criaturas originales, cada una con 4 skins y cada skin con su propio efecto especial. Modos Versus, Relevo, Supervivencia, Boss Rush, Vóley y Entrenamiento, con editor de escenarios, trampas, sobrecarga ULTRA, pegatinas, amuletos, modificadores, objetos locos, burlas, agarre al borde, escudo y voltereta de esquiva.</p>
+    <p>Combate de plataformas para 1 o 2 jugadores. 25 criaturas originales, cada una con 4 skins y cada skin con su propio efecto especial. Modos Versus, Relevo, Supervivencia, Boss Rush, Vóley y Entrenamiento, con editor de escenarios, trampas, sobrecarga ULTRA, pegatinas, amuletos, modificadores, objetos locos, burlas, agarre al borde, escudo y voltereta de esquiva.</p>
   </header>
 
   <section id="menu" class="wrap" style="gap:16px" hidden>
@@ -462,6 +465,7 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
       <button type="button" class="ghost" id="trReset">Reiniciar</button>
     </div>
     <canvas id="cv" width="1920" height="1080"></canvas>
+    <div id="gameOverActions" hidden><button type="button" id="gameOverMenu">Volver al menú</button></div>
     <div id="touch"><div class="cl"><button type="button" class="tb" data-k="u" style="grid-column:2;grid-row:1">▲</button><button type="button" class="tb" data-k="tn" style="grid-column:1;grid-row:1">Burla</button><button type="button" class="tb" data-k="st" style="grid-column:3;grid-row:1" aria-label="Pegatina">☺</button><button type="button" class="tb" data-k="l" style="grid-column:1;grid-row:2">◀</button><button type="button" class="tb" data-k="d" style="grid-column:2;grid-row:2">▼</button><button type="button" class="tb" data-k="r" style="grid-column:3;grid-row:2">▶</button></div><div class="cr"><button type="button" class="tb" data-k="sp">Especial</button><button type="button" class="tb ult" data-k="ult" id="tult">ULTRA</button><button type="button" class="tb" data-k="sh">Escudo</button><button type="button" class="tb" data-k="jump">Salto</button><button type="button" class="tb" data-k="atk">Ataque</button><button type="button" class="tb" data-k="dg">Esquiva</button></div></div>
     <div class="gbar"><button class="ghost" id="back">Volver al menú</button><button class="ghost" id="pause">Pausa (P)</button><button class="ghost" id="stkBtn">Pegatina</button><button class="ghost music-button" id="gameMusicToggle" aria-label="Silenciar música">🔊 Música</button><span id="hint">Atacar sube el porcentaje del rival: cuanto más alto, más lejos sale despedido. Sácalo de la pantalla para quitarle una vida. La barra ULTRA se llena al golpear y al recibir golpes.</span></div>
     <aside class="online-game-chat" aria-label="Chat del combate">
@@ -544,17 +548,22 @@ const D=[
 {id:'wolf',name:'Aullix',type:'Normal',w:1.0,spd:1.25,jmp:1.05,pow:1.05,sp:{kind:'dash',name:'Mordisco',dmg:7,kb:5.5,speed:800,dur:.25,ang:30,cd:.85},base:{c1:'#8a96a8',c2:'#e8eef6',c3:'#3a4458'},bm:'swift',th:['norte','abismo','magma'],ult:'Luna llena'},
 {id:'turtle',name:'Caparón',type:'Tierra',w:1.3,spd:.82,jmp:.9,pow:1.1,sp:{kind:'slam',name:'Martillazo de caparazón',dmg:9,kb:7,ang:65,cd:1.1},base:{c1:'#62b879',c2:'#d8f0a0',c3:'#385638'},bm:'tank',th:['dunas','granito','cristal'],ult:'Bóveda colosal'},
 {id:'moth',name:'Lúmina',type:'Luz',w:.8,spd:1.12,jmp:1.22,pow:.9,sp:{kind:'tele',name:'Destello de polen',dmg:6,kb:5,dist:175,ang:50,cd:.9},base:{c1:'#a68aff',c2:'#fff0a8',c3:'#493878'},bm:'charge',th:['galaxia','neon','sakura'],ult:'Lluvia de luciérnagas'},
-{id:'mushroom',name:'Esporín',type:'Hongo',w:1.0,spd:.92,jmp:1.0,pow:1.0,sp:{kind:'proj',name:'Espora saltarina',dmg:7,kb:5.5,speed:430,life:1.1,size:12,ang:35,cd:.85},base:{c1:'#e56e7d',c2:'#ffe3aa',c3:'#704b45'},bm:'poison',th:['selva','sakura','espinas'],ult:'Nube de esporas'}
+{id:'mushroom',name:'Esporín',type:'Hongo',w:1.0,spd:.92,jmp:1.0,pow:1.0,sp:{kind:'proj',name:'Espora saltarina',dmg:7,kb:5.5,speed:430,life:1.1,size:12,ang:35,cd:.85},base:{c1:'#e56e7d',c2:'#ffe3aa',c3:'#704b45'},bm:'poison',th:['selva','sakura','espinas'],ult:'Nube de esporas'},
+{id:'manta',name:'Nubelo',type:'Viento',w:.82,spd:1.18,jmp:1.25,pow:.95,sp:{kind:'proj',name:'Orbe de brisa',dmg:8,kb:6,speed:600,life:1,size:11,ang:25,cd:.8},base:{c1:'#58bde8',c2:'#e5fbff',c3:'#285078'},bm:'agile',th:['norte','arcoiris','galaxia'],ult:'Vendaval estelar'},
+{id:'geode',name:'Cuarzón',type:'Cristal',w:1.35,spd:.86,jmp:.92,pow:1.2,sp:{kind:'slam',name:'Pulso prismático',dmg:11,kb:7,ang:70,cd:1.1},base:{c1:'#9c72d8',c2:'#e4caff',c3:'#443263'},bm:'heavy',th:['cristal','granito','magma'],ult:'Falla prismática'}
 ];
 /* ---- personajes ocultos: aparte de los normales, se desbloquean con código ---- */
 const BASE_N=D.length,SECRET_CODE='SMASH27';
 D.push(
 {id:'secret_mouse',art:'mouse',secret:true,name:'Zapo',type:'Eléctrico',w:.8,spd:1.3,jmp:1.1,pow:99999999999999999999999999999999999999999999999,sp:{kind:'dash',name:'Rayo veloz',dmg:999999999999999999999999999,kb:6,speed:1999,dur:.26,ang:30,cd:.9},base:{c1:'#b6e03c',c2:'#FC03CA',c3:'#FC03CA'},bm:'agile',th:['tormenta','plasma','mecanica'],ult:'Trueno final'},
-{id:'secret_bird',art:'ronin',secret:true,name:'HACKER SOLO LUCAS',type:'Admin',w:50,spd:1.27,jmp:1.2,pow:999,sp:{kind:'up',name:'Picado ascendente',dmg:999,kb:6,up:760,ang:80,cd:1.0},base:{c1:'#09D937',c2:'#03FCBA',c3:'#000000'},bm:'agile',th:[],ult:'Huracán'}
+{id:'secret_bird',art:'ronin',secret:true,name:'HACKER SOLO LUCAS',type:'Admin',w:50,spd:1.27,jmp:1.2,pow:999,sp:{kind:'up',name:'Picado ascendente',dmg:999,kb:6,up:760,ang:80,cd:1.0},base:{c1:'#09D937',c2:'#03FCBA',c3:'#000000'},bm:'agile',th:[],ult:'Huracán'},
+{id:'secret_auralis',art:'moth',secret:true,name:'Rúben',type:'Luz astral',w:.72,spd:1.2,jmp:1.28,pow:1.45,sp:{kind:'tele',name:'Salto supernova',dmg:14,kb:9,dist:255,ang:55,cd:.45},base:{c1:'#5b4bff',c2:'#e5fbff',c3:'#18246b'},bm:'charge',th:['galaxia','neon','sakura'],ult:'Estallido de aurora'}
 );
 let unlocked=false;try{unlocked=localStorage.getItem('brawl_secret')==='1';}catch(e){}
 const PCT_MAX=999;
 D.forEach(d=>{d.skins=[mkSkin(d.base,null,d.bm)].concat(d.th.map(k=>mkSkin(d.base,TH[k])));});
+const auralis=D.find(d=>d.id==='secret_auralis');
+auralis.skins.push({n:'Aurora prismática',c1:'#3ce7dc',c2:'#fff4bd',c3:'#552a9c',deco:'stars',acc:'#a8fff2',mod:'charge',glow:true,base:auralis.base,th:TH.galaxia});
 function pal(sk,t){if(!sk.rain)return sk;const h=Math.round(((t*70)%360)/8)*8;if(sk._h!==h){sk._h=h;const p=recolor(sk.base,sk.th,h);sk._p=Object.assign({},sk,{c1:p.c1,c2:p.c2,c3:p.c3,acc:hsl2hex(h,1,.68)});}return sk._p;}
 
 /* ===================== dibujo de criaturas ===================== */
@@ -754,7 +763,24 @@ mushroom(c,k,t){const a=Math.sin(t*4)*2;
  E(c,-13,-51+a,4,4,k.c2);E(c,1,-58+a,4,4,k.c2);E(c,15,-49+a,3.5,3.5,k.c2);
  P(c,[-23,-48+a,-19,-60+a,-10,-66+a,-1,-64+a,8,-68+a,20,-59+a,24,-48+a],k.c1);
  E(c,-10,-31+a,3,6,k.c3);E(c,9,-31+a,3,6,k.c3);
- E(c,0,-22+a,5,3,k.c3);E(c,-8,-5,6,4,k.c3);E(c,9,-5,6,4,k.c3);}
+ E(c,0,-22+a,5,3,k.c3);E(c,-8,-5,6,4,k.c3);E(c,9,-5,6,4,k.c3);},
+manta(c,k,t){const f=Math.sin(t*7)*4;
+ P(c,[-9,-28,-40,-49-f,-31,-16,-13,-18],k.c1);P(c,[9,-28,40,-49+f,31,-16,13,-18],k.c1);
+ E(c,0,-24,15,20,k.c2);E(c,0,-46,13,11,k.c1);E(c,4,-44,7,7,k.c2);
+ P(c,[-8,-49,-4,-63,2,-49],k.c3);P(c,[2,-49,9,-61,10,-47],k.c3);
+ L(c,[0,-8,2,2,0,8],k.c3,2);E(c,-26,-38-f,3,2,k.c2);E(c,26,-38+f,3,2,k.c2);
+ eyes(c,9,-47);},
+geode(c,k,t){const pulse=Math.sin(t*4)*2;
+ P(c,[-20,-8,-25,-31,-17,-52,-4,-62,13,-56,24,-34,19,-9,8,-3],k.c3);
+ P(c,[-20,-9,-17,-46,-6,-56,1,-31,-7,-9],k.c1);
+ P(c,[1,-31,13,-54,21,-34,17,-12,8,-4],k.c2);
+ P(c,[-17,-46,-8,-55,-2,-39,-7,-31],shade(k.c1,.18));
+ P(c,[4,-58,8,-76+pulse,13,-57],k.c1);P(c,[-10,-56,-8,-70-pulse,-3,-57],k.c2);
+ E(c,-9,-34,2.6,4,'#ffffff');E(c,8,-34,2.6,4,'#ffffff');
+ E(c,-8,-34,1.3,2,k.c3);E(c,9,-34,1.3,2,k.c3);
+ L(c,[-13,-11,-18,-3,-9,-6],k.c3,2.5);L(c,[12,-10,17,-2,21,-4],k.c3,2.5);
+ E(c,-7,-4,6,3,k.c1);E(c,12,-4,6,3,k.c1);
+ c.fillStyle=k.c2;star4(c,0,-25,3);}
 };
 function deco(c,k,t){const d=k.deco;if(!d)return;const ac=k.acc,s=Math.sin,co=Math.cos;c.save();
  switch(d){
@@ -1034,7 +1060,7 @@ applyMode();
 /* ===================== página de personajes ocultos ===================== */
 function secRender(){
  $('secIcon').textContent=unlocked?'🔓':'🔒';
- $('secText').textContent=unlocked?'Ya están disponibles: los encontrarás en el apartado «Personajes ocultos» de cada jugador.':'Hay 2 personajes escondidos. Escribe el código para desbloquearlos.';
+ $('secText').textContent=unlocked?'Ya están disponibles: los encontrarás en el apartado «Personajes ocultos» de cada jugador.':'Hay 3 personajes escondidos. Escribe el código para desbloquearlos.';
  $('secForm').hidden=unlocked;$('secLock').hidden=!unlocked;
  const box=$('secCards');box.innerHTML='';
  D.slice(BASE_N).forEach(d=>{const fig=document.createElement('figure');fig.innerHTML='<canvas width="128" height="152"></canvas><figcaption></figcaption><small></small>';
@@ -1069,9 +1095,9 @@ addEventListener('keydown',e=>{if(state==='editor'||state==='secret')return;
  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code)&&state!=='menu')e.preventDefault();
  if(!e.repeat){edge[e.code]=true;}keys[e.code]=true;
  if(e.code==='KeyP'&&state!=='menu')togglePause();
- if(e.code==='Escape'&&state!=='menu')toMenu();
+ if(e.code==='Escape'&&state!=='menu'){e.preventDefault();e.stopPropagation();toMenu();}
  if((e.code==='Enter'||e.code==='KeyR')&&state==='over')startGame();
- if(e.code==='Enter'&&state==='menu'&&document.activeElement===document.body)startGame();});
+ if(e.code==='Enter'&&state==='menu'&&document.activeElement===document.body)startGame();},true);
 addEventListener('keyup',e=>{keys[e.code]=false;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 const KM=[{l:'KeyA',r:'KeyD',u:'KeyW',d:'KeyS',a:'KeyF',s:'KeyG',x:'KeyH',sh:'KeyE',dg:'KeyQ',tn:'KeyT'},{l:'ArrowLeft',r:'ArrowRight',u:'ArrowUp',d:'ArrowDown',a:'KeyK',s:'KeyL',x:'KeyJ',sh:'KeyI',dg:'KeyU',tn:'KeyO'}];
@@ -1099,7 +1125,7 @@ let SC=1,Q=1,VIG=null,fpsAvg=.016,lastAdj=0;
 function setRes(){cv.width=Math.round(W*SC);cv.height=Math.round(H*SC);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';Q=SC>=1.5?2:SC>=1?1:0;}
 setRes();
 let koFx=[],glass=[],vb=null,TR=null,items=[],itemT=0,rush=null,surv=null,hiScore=0,ultFx=null,state='menu',fighters=[],projs=[],parts=[],rings=[],texts=[],shake=0,hitstop=0,count=0,winner=null,paused=false,last=0,startLives=3,stageIdx=0,flash=0,slowmo=0,tt=0;
-let onlineRemoteInput=null,onlineRemoteInputAt=0;
+let onlineRemoteInput=null,onlineRemoteInputAt=0,onlineMenuExit=false;
 function displayPlayerIndex(p){return window.onlineBattle?.getState().role==='guest'&&p<2?1-p:p;}
 function playerLabel(p){return'J'+(displayPlayerIndex(p)+1);}
 const PCOL=['#ff6b5e','#4db8ff','#c070ff'];
@@ -1234,6 +1260,8 @@ window.receiveOnlineInput=input=>{
 
 window.applyOnlineSnapshot=snapshot=>{
  if(!snapshot||window.onlineBattle?.getState().role!=='guest')return;
+ if(onlineMenuExit)return;
+ if(snapshot.state==='menu'&&state!=='menu'){toMenu();return;}
  state=snapshot.state||state;
  count=snapshot.count??count;
  winner=snapshot.winner===null||snapshot.winner===undefined?winner:(fighters.find(f=>f.p===snapshot.winner)||null);
@@ -1254,6 +1282,7 @@ window.applyOnlineSnapshot=snapshot=>{
 };
 
 window.beginOnlineBattle=config=>{
+ onlineMenuExit=false;
  mode='vs';mode2='hum';
  sel[0]={c:config.hostSelection?.c??0,s:config.hostSelection?.s??0};
  sel[1]={c:config.guestSelection?.c??1,s:config.guestSelection?.s??0};
@@ -1287,9 +1316,10 @@ function startGame(){
  $('menu').hidden=true;$('game').hidden=false;$('appHeader').hidden=true;document.body.classList.add('ingame');window.scrollTo(0,0);beep(440,.1);
  syncGameMusic();
 }
-function toMenu(){window.rewards?.discardMatchRecording();if(testLevel){testLevel=null;state='menu';$('game').hidden=true;openEditor();return;}state='menu';document.body.classList.remove('training','online-game');$('preMenu').hidden=true;$('appHeader').hidden=false;$('menu').hidden=false;$('game').hidden=true;document.body.classList.remove('ingame');syncGameMusic();}
+function toMenu(){if(window.onlineBattle?.getState().role==='guest')onlineMenuExit=true;window.rewards?.discardMatchRecording();if(testLevel){testLevel=null;state='menu';$('game').hidden=true;openEditor();return;}state='menu';document.body.classList.remove('training','online-game');$('preMenu').hidden=true;$('appHeader').hidden=false;$('menu').hidden=false;$('game').hidden=true;document.body.classList.remove('ingame');syncGameMusic();}
 function togglePause(){if(state==='play'||state==='pause'){paused=!paused;state=paused?'pause':'play';syncGameMusic();}}
 $('go').onclick=startGame;cv.addEventListener('pointerdown',e=>{if(radialPointer(e))return;if(state==='over')startGame();});$('stkBtn').onclick=e=>{if(radial[0].open)closeRadial(0,false);else openRadial(0,'ptr');e.currentTarget.blur();};$('back').onclick=toMenu;$('pause').onclick=togglePause;
+$('gameOverMenu').onclick=toMenu;
 
 function overlap(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
 function body(f){const s=f.scale||1;return{x:f.x-17*s,y:f.y-56*s,w:34*s,h:56*s};}
@@ -2148,13 +2178,22 @@ function step(f,dt){
  tryLedge(f);
  if(f.x<-150||f.x>1110||f.y>680||f.y<-280)ko(f);
 }
+function segmentHitsRect(x0,y0,x1,y1,r,rect){
+ const left=rect.x-r,right=rect.x+rect.w+r,top=rect.y-r,bottom=rect.y+rect.h+r,dx=x1-x0,dy=y1-y0;
+ let lo=0,hi=1;
+ const clip=(p,q)=>{if(p===0)return q>=0;const t=q/p;if(p<0){if(t>hi)return false;if(t>lo)lo=t;}else{if(t<lo)return false;if(t<hi)hi=t;}return true;};
+ return clip(-dx,x0-left)&&clip(dx,right-x0)&&clip(-dy,y0-top)&&clip(dy,bottom-y0);
+}
 function stepProjs(dt){
- for(let i=projs.length-1;i>=0;i--){const p=projs[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
+ for(let i=projs.length-1;i>=0;i--){const p=projs[i],x0=p.x,y0=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
   if(Math.random()<60*dt)pt(p.x,p.y,rnd(-30,30),rnd(-30,30),.3,p.r*.5,Math.random()<.5?p.col:p.core,{add:true,shr:true});
-  let dead=p.life<=0;
-  if(!dead)for(const o of fighters){if(o.team===p.own.team||o.dead)continue;
-   if(overlap({x:p.x-p.r,y:p.y-p.r,w:p.r*2,h:p.r*2},body(o))){const rolling=o.roll&&o.roll.t<.32;applyHit(p,o,{dmg:p.dmg,kb:p.kb,ang:p.ang,mod:p.mod});if(!rolling){dead=true;break;}}}
-  if(!dead&&solids().some(B=>inRect(p.x,p.y,B)))dead=true;
+  let dead=false;
+  for(const o of fighters){if(o.team===p.own.team||o.dead)continue;
+   const scale=o.scale||1,px0=o.prevX??o.x,py0=o.prevY??o.y;
+   const hit=segmentHitsRect(x0-px0,y0-py0,p.x-o.x,p.y-o.y,p.r,{x:-17*scale,y:-56*scale,w:34*scale,h:56*scale});
+   if(hit){const rolling=o.roll&&o.roll.t<.32;applyHit(p,o,{dmg:p.dmg,kb:p.kb,ang:p.ang,mod:p.mod});if(!rolling){dead=true;break;}}}
+  if(!dead&&p.life>0&&solids().some(B=>inRect(p.x,p.y,B)))dead=true;
+  if(p.life<=0)dead=true;
   if(dead){spark(p.x,p.y,p.col,6,180);ring(p.x,p.y,22,p.core,.2,2);projs.splice(i,1);}}
 }
 function updateCam(dt){
@@ -2303,6 +2342,7 @@ function banner(c,txt,sub){c.save();const g=c.createLinearGradient(0,0,W,0);g.ad
  c.fillStyle='#ffffff';c.textAlign='center';c.font='700 54px Chakra Petch,sans-serif';c.lineWidth=6;c.strokeStyle='rgba(0,0,0,.6)';c.strokeText(txt,W/2,H/2+10);c.fillText(txt,W/2,H/2+10);
  if(sub){c.fillStyle='#ffb23d';c.font='500 16px Inter,sans-serif';c.fillText(sub,W/2,H/2+42);}c.restore();}
 function render(){
+ $('gameOverActions').hidden=state!=='over';
  const c=ctx;c.setTransform(cv.width/W,0,0,cv.height/H,0,0);c.lineJoin='round';c.lineCap='round';
  const st=ST[stageIdx];
  drawBG(c,st,tt);
@@ -2380,6 +2420,7 @@ function frame(ts){
   else if(state==='play'||state==='over'){
    if(hitstop>0)hitstop-=dt;
    else if(state==='play'&&window.onlineBattle?.getState().role!=='guest'){const ul=fighters.find(f=>f.act&&f.act.ult&&f.act.t<.55);
+    fighters.forEach(f=>{f.prevX=f.x;f.prevY=f.y;});
     fighters.slice().forEach(f=>{if(!f.dead&&(!ul||f===ul))step(f,dt);});
     if(!ul){stepProjs(dt);itemsStep(dt);trapsStep(dt);if(mode==='volley'){if(state==='play')volleyStep(dt);}else if(mode==='train')trainStep(dt);else if(mode==='surv')survStep(dt);else if(mode==='boss'&&state==='play')rushStep(dt);}
     if(!isDuel())fighters=fighters.filter(f=>!(f.team===1&&f.dead));}

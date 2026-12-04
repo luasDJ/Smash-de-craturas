@@ -452,7 +452,8 @@ declare
   character_pool text[] := array[
     'fox', 'otter', 'plant', 'mouse', 'golem', 'bird', 'ghost', 'monkey',
     'steel', 'dragon', 'penguin', 'scorpion', 'armadillo', 'cat', 'fairy',
-    'bat', 'crab', 'slime', 'beetle', 'wolf', 'turtle', 'moth', 'mushroom'
+    'bat', 'crab', 'slime', 'beetle', 'wolf', 'turtle', 'moth', 'mushroom',
+    'manta', 'geode'
   ];
 begin
   if current_user_id is null then
@@ -783,7 +784,8 @@ declare
   allowed_characters text[] := array[
     'fox', 'otter', 'plant', 'mouse', 'golem', 'bird', 'ghost', 'monkey',
     'steel', 'dragon', 'penguin', 'scorpion', 'armadillo', 'cat', 'fairy',
-    'bat', 'crab', 'slime', 'beetle', 'wolf', 'turtle', 'moth', 'mushroom'
+    'bat', 'crab', 'slime', 'beetle', 'wolf', 'turtle', 'moth', 'mushroom',
+    'manta', 'geode'
   ];
 begin
   if current_user_id is null or not public.is_game_admin() then
