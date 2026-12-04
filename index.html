@@ -2784,16 +2784,24 @@ requestAnimationFrame(frame);
     if (adminAbuseNoticeTimer !== null) clearTimeout(adminAbuseNoticeTimer)
     document.querySelector('#adminAbuseMessage').textContent = event.message
     const audio = document.querySelector('#adminAbuseAudio')
-    audio.pause()
     audio.loop = true
     if (event.music_path) {
-      audio.src = supabase.storage.from('admin-abuse-music').getPublicUrl(event.music_path).data.publicUrl
+      const musicUrl = supabase.storage.from('admin-abuse-music').getPublicUrl(event.music_path).data.publicUrl
       audio.hidden = false
-      audio.load()
+      if (audio.getAttribute('src') !== musicUrl) {
+        audio.pause()
+        audio.src = musicUrl
+        audio.load()
+      }
     } else {
-      audio.removeAttribute('src')
-      audio.hidden = true
-      audio.load()
+      if (audio.getAttribute('src')) {
+        audio.pause()
+        audio.removeAttribute('src')
+        audio.hidden = true
+        audio.load()
+      } else {
+        audio.hidden = true
+      }
     }
     const notice = document.querySelector('#adminAbuseNotice')
     notice.hidden = false

@@ -942,6 +942,7 @@ declare
   current_user_id uuid := auth.uid();
   new_event public.admin_abuse_events%rowtype;
   event_message text := btrim(coalesce(p_message, ''));
+  retained_music_path text;
 begin
   if current_user_id is null or not public.is_game_admin() then
     raise exception 'Administrator access required';
@@ -957,13 +958,24 @@ begin
     raise exception 'Invalid music upload path';
   end if;
 
-  update public.admin_abuse_events
-  set active = false, ended_at = clock_timestamp(), ended_by = current_user_id
-  where active;
+  select music_path
+  into retained_music_path
+  from public.admin_abuse_events
+  where active
+  limit 1;
 
-  insert into public.admin_abuse_events (created_by, message, music_path)
-  values (current_user_id, event_message, p_music_path)
+  update public.admin_abuse_events
+  set message = event_message,
+      music_path = coalesce(p_music_path, retained_music_path),
+      created_by = current_user_id
+  where active
   returning * into new_event;
+
+  if not found then
+    insert into public.admin_abuse_events (created_by, message, music_path)
+    values (current_user_id, event_message, p_music_path)
+    returning * into new_event;
+  end if;
 
   return jsonb_build_object(
     'id', new_event.id,
