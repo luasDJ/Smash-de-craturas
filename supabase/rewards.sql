@@ -14,11 +14,125 @@ create table if not exists public.reward_matches (
   finished_at timestamptz
 );
 
+create table if not exists public.game_adhCaptcha could not initialize due to config issue. Please see devtools for more details.mins (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.admin_reward_audit (
+  id bigint generated always as identity primary key,
+  admin_id uuid not null references auth.users (id) on delete cascade,
+  target_id uuid not null references auth.users (id) on delete cascade,
+  gems_added bigint not null check (gems_added >= 0),
+  character_id text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.game_bans (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  admin_id uuid not null references auth.users (id),
+  reason text not null check (char_length(reason) between 1 and 300),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.admin_ban_audit (
+  id bigint generated always as identity primary key,
+  admin_id uuid not null references auth.users (id) on delete cascade,
+  target_id uuid not null references auth.users (id) on delete cascade,
+  action text not null check (action in ('ban', 'unban')),
+  reason text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.admin_abuse_events (
+  id uuid primary key default gen_random_uuid(),
+  created_by uuid not null references auth.users (id),
+  message text not null check (char_length(message) between 1 and 300),
+  music_path text,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  ended_at timestamptz,
+  ended_by uuid references auth.users (id)
+);
+
+create table if not exists public.website_block_status (
+  id smallint primary key default 1 check (id = 1),
+  is_blocked boolean not null default false,
+  reason text not null default '',
+  updated_by uuid references auth.users (id),
+  updated_at timestamptz not null default now()
+);
+
+insert into public.website_block_status (id)
+values (1)
+on conflict (id) do nothing;
+
+create unique index if not exists admin_abuse_events_one_active
+  on public.admin_abuse_events (active)
+  where active;
+
 alter table public.player_progress enable row level security;
 alter table public.reward_matches enable row level security;
+alter table public.game_admins enable row level security;
+alter table public.admin_reward_audit enable row level security;
+alter table public.game_bans enable row level security;
+alter table public.admin_ban_audit enable row level security;
+alter table public.admin_abuse_events enable row level security;
+alter table public.website_block_status enable row level security;
 
 revoke all on public.player_progress from anon, authenticated;
 revoke all on public.reward_matches from anon, authenticated;
+revoke all on public.game_admins from anon, authenticated;
+revoke all on public.admin_reward_audit from anon, authenticated;
+revoke all on public.game_bans from anon, authenticated;
+revoke all on public.admin_ban_audit from anon, authenticated;
+revoke all on public.admin_abuse_events from anon, authenticated;
+revoke all on public.website_block_status from anon, authenticated;
+
+create or replace function public.assert_game_not_banned()
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+  if exists (
+    select 1 from public.game_bans where user_id = auth.uid()
+  ) then
+    raise exception 'This account is banned';
+  end if;
+  if exists (
+    select 1
+    from public.website_block_status
+    where id = 1 and is_blocked
+  ) and not exists (
+    select 1
+    from public.game_admins
+    where user_id = auth.uid()
+      and not exists (
+        select 1 from public.game_bans where user_id = auth.uid()
+      )
+  ) then
+    raise exception 'Website blocked: %', (
+      select reason from public.website_block_status where id = 1
+    );
+  end if;
+end;
+$$;
+
+create or replace function public.is_game_banned()
+returns boolean
+language sql
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.game_bans where user_id = auth.uid()
+  );
+$$;
 
 create or replace function public.get_player_progress()
 returns jsonb
@@ -33,6 +147,7 @@ begin
   if current_user_id is null then
     raise exception 'Authentication required';
   end if;
+  perform public.assert_game_not_banned();
 
   insert into public.player_progress (user_id)
   values (current_user_id)
@@ -63,6 +178,7 @@ begin
   if current_user_id is null then
     raise exception 'Authentication required';
   end if;
+  perform public.assert_game_not_banned();
   if match_mode not in ('vs', 'tag', 'surv', 'boss', 'volley') then
     raise exception 'This game mode does not earn rewards';
   end if;
@@ -94,6 +210,7 @@ begin
   if current_user_id is null then
     raise exception 'Authentication required';
   end if;
+  perform public.assert_game_not_banned();
 
   update public.reward_matches
   set finished_at = clock_timestamp()
@@ -141,6 +258,7 @@ begin
   if current_user_id is null then
     raise exception 'Authentication required';
   end if;
+  perform public.assert_game_not_banned();
 
   insert into public.player_progress (user_id)
   values (current_user_id)
@@ -212,12 +330,402 @@ begin
 end;
 $$;
 
+create or replace function public.is_game_admin()
+returns boolean
+language sql
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.game_admins
+    where user_id = auth.uid()
+      and not exists (
+        select 1 from public.game_bans where user_id = auth.uid()
+      )
+  );
+$$;
+
+create or replace function public.grant_player_rewards(
+  p_target_email text,
+  p_gems_to_add bigint,
+  p_character_id text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  target_user_id uuid;
+  target_email text;
+  effective_gems bigint := coalesce(p_gems_to_add, 0);
+  target_progress public.player_progress%rowtype;
+  character_added text := null;
+  allowed_characters text[] := array[
+    'fox', 'otter', 'plant', 'mouse', 'golem', 'bird', 'ghost', 'monkey',
+    'steel', 'dragon', 'penguin', 'scorpion', 'armadillo', 'cat', 'fairy',
+    'bat', 'crab', 'slime', 'beetle', 'wolf'
+  ];
+begin
+  if current_user_id is null or not public.is_game_admin() then
+    raise exception 'Administrator access required';
+  end if;
+  perform public.assert_game_not_banned();
+  if p_target_email is null or btrim(p_target_email) = '' then
+    raise exception 'Target email is required';
+  end if;
+  if effective_gems < 0 or effective_gems > 100000 then
+    raise exception 'Gem amount must be between 0 and 100000';
+  end if;
+  if p_character_id is not null and not (p_character_id = any(allowed_characters)) then
+    raise exception 'Invalid character';
+  end if;
+  if effective_gems = 0 and p_character_id is null then
+    raise exception 'Choose gems, a character, or both';
+  end if;
+
+  select u.id, u.email
+  into target_user_id, target_email
+  from auth.users as u
+  where lower(u.email) = lower(btrim(p_target_email))
+  limit 1;
+
+  if target_user_id is null then
+    raise exception 'No registered account found for this email';
+  end if;
+
+  insert into public.player_progress (user_id)
+  values (target_user_id)
+  on conflict (user_id) do nothing;
+
+  select * into target_progress
+  from public.player_progress
+  where user_id = target_user_id
+  for update;
+
+  if p_character_id is not null
+     and not (p_character_id = any(target_progress.unlocked_characters)) then
+    target_progress.unlocked_characters :=
+      array_append(target_progress.unlocked_characters, p_character_id);
+    character_added := p_character_id;
+  end if;
+
+  update public.player_progress
+  set gems = gems + effective_gems,
+      unlocked_characters = target_progress.unlocked_characters,
+      updated_at = clock_timestamp()
+  where user_id = target_user_id
+  returning * into target_progress;
+
+  insert into public.admin_reward_audit (
+    admin_id, target_id, gems_added, character_id
+  )
+  values (
+    current_user_id, target_user_id, effective_gems, character_added
+  );
+
+  return jsonb_build_object(
+    'target_email', target_email,
+    'gems', target_progress.gems,
+    'completed_matches', target_progress.completed_matches,
+    'unlocked_characters', target_progress.unlocked_characters,
+    'gems_added', effective_gems,
+    'character_added', character_added
+  );
+end;
+$$;
+
+create or replace function public.set_player_ban(
+  p_target_email text,
+  p_banned boolean,
+  p_reason text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  target_user_id uuid;
+  target_email text;
+  ban_reason text := btrim(coalesce(p_reason, ''));
+begin
+  if current_user_id is null or not public.is_game_admin() then
+    raise exception 'Administrator access required';
+  end if;
+  perform public.assert_game_not_banned();
+  if p_target_email is null or btrim(p_target_email) = '' then
+    raise exception 'Target email is required';
+  end if;
+  if p_banned is null then
+    raise exception 'Choose whether to ban or unban the account';
+  end if;
+  if p_banned and char_length(ban_reason) not between 1 and 300 then
+    raise exception 'A ban reason of up to 300 characters is required';
+  end if;
+
+  select u.id, u.email
+  into target_user_id, target_email
+  from auth.users as u
+  where lower(u.email) = lower(btrim(p_target_email))
+  limit 1;
+
+  if target_user_id is null then
+    raise exception 'No registered account found for this email';
+  end if;
+  if target_user_id = current_user_id then
+    raise exception 'You cannot ban your own administrator account';
+  end if;
+  if exists (
+    select 1 from public.game_admins where user_id = target_user_id
+  ) then
+    raise exception 'Administrator accounts cannot be banned here';
+  end if;
+
+  if p_banned then
+    insert into public.game_bans (user_id, admin_id, reason)
+    values (target_user_id, current_user_id, ban_reason)
+    on conflict (user_id) do update
+      set admin_id = excluded.admin_id,
+          reason = excluded.reason,
+          created_at = clock_timestamp();
+  else
+    delete from public.game_bans where user_id = target_user_id;
+  end if;
+
+  insert into public.admin_ban_audit (admin_id, target_id, action, reason)
+  values (
+    current_user_id,
+    target_user_id,
+    case when p_banned then 'ban' else 'unban' end,
+    case when p_banned then ban_reason else null end
+  );
+
+  return jsonb_build_object(
+    'target_email', target_email,
+    'banned', p_banned,
+    'reason', case when p_banned then ban_reason else null end
+  );
+end;
+$$;
+
+create or replace function public.create_admin_abuse(
+  p_message text,
+  p_music_path text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  new_event public.admin_abuse_events%rowtype;
+  event_message text := btrim(coalesce(p_message, ''));
+begin
+  if current_user_id is null or not public.is_game_admin() then
+    raise exception 'Administrator access required';
+  end if;
+  perform public.assert_game_not_banned();
+  if char_length(event_message) not between 1 and 300 then
+    raise exception 'Message must contain between 1 and 300 characters';
+  end if;
+  if p_music_path is not null and (
+    char_length(p_music_path) > 500
+    or p_music_path not like 'admin-abuse/' || current_user_id::text || '/%'
+  ) then
+    raise exception 'Invalid music upload path';
+  end if;
+
+  update public.admin_abuse_events
+  set active = false, ended_at = clock_timestamp(), ended_by = current_user_id
+  where active;
+
+  insert into public.admin_abuse_events (created_by, message, music_path)
+  values (current_user_id, event_message, p_music_path)
+  returning * into new_event;
+
+  return jsonb_build_object(
+    'id', new_event.id,
+    'message', new_event.message,
+    'music_path', new_event.music_path,
+    'created_at', new_event.created_at
+  );
+end;
+$$;
+
+create or replace function public.end_admin_abuse()
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_user_id uuid := auth.uid();
+begin
+  if current_user_id is null or not public.is_game_admin() then
+    raise exception 'Administrator access required';
+  end if;
+  perform public.assert_game_not_banned();
+  update public.admin_abuse_events
+  set active = false, ended_at = clock_timestamp(), ended_by = current_user_id
+  where active;
+end;
+$$;
+
+create or replace function public.set_website_block(
+  p_blocked boolean,
+  p_reason text default ''
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  block_reason text := btrim(coalesce(p_reason, ''));
+begin
+  if current_user_id is null or not public.is_game_admin() then
+    raise exception 'Administrator access required';
+  end if;
+  if p_blocked is null then
+    raise exception 'Choose whether to block or unblock the website';
+  end if;
+  if p_blocked and char_length(block_reason) not between 1 and 300 then
+    raise exception 'A block reason of up to 300 characters is required';
+  end if;
+  if not p_blocked then
+    block_reason := '';
+  end if;
+
+  update public.website_block_status
+  set is_blocked = p_blocked,
+      reason = block_reason,
+      updated_by = current_user_id,
+      updated_at = clock_timestamp()
+  where id = 1;
+
+  return jsonb_build_object(
+    'is_blocked', p_blocked,
+    'reason', block_reason,
+    'updated_at', clock_timestamp()
+  );
+end;
+$$;
+
 revoke all on function public.get_player_progress() from public, anon;
 revoke all on function public.start_reward_match(text) from public, anon;
 revoke all on function public.finish_reward_match(uuid) from public, anon;
 revoke all on function public.buy_reward_pack() from public, anon;
+revoke all on function public.is_game_admin() from public, anon;
+revoke all on function public.grant_player_rewards(text, bigint, text) from public, anon;
+revoke all on function public.assert_game_not_banned() from public, anon, authenticated;
+revoke all on function public.is_game_banned() from public, anon;
+revoke all on function public.set_player_ban(text, boolean, text) from public, anon;
+revoke all on function public.create_admin_abuse(text, text) from public, anon;
+revoke all on function public.end_admin_abuse() from public, anon;
+revoke all on function public.set_website_block(boolean, text) from public, anon;
 
 grant execute on function public.get_player_progress() to authenticated;
 grant execute on function public.start_reward_match(text) to authenticated;
 grant execute on function public.finish_reward_match(uuid) to authenticated;
 grant execute on function public.buy_reward_pack() to authenticated;
+grant execute on function public.is_game_admin() to authenticated;
+grant execute on function public.grant_player_rewards(text, bigint, text) to authenticated;
+grant execute on function public.is_game_banned() to authenticated;
+grant execute on function public.set_player_ban(text, boolean, text) to authenticated;
+grant execute on function public.create_admin_abuse(text, text) to authenticated;
+grant execute on function public.end_admin_abuse() to authenticated;
+grant execute on function public.set_website_block(boolean, text) to authenticated;
+
+grant select on public.admin_abuse_events to authenticated;
+drop policy if exists "Players can read active admin abuse events" on public.admin_abuse_events;
+create policy "Players can read active admin abuse events"
+  on public.admin_abuse_events for select to authenticated
+  using (active);
+
+grant select on public.game_bans to authenticated;
+drop policy if exists "Players can read their own ban status" on public.game_bans;
+create policy "Players can read their own ban status"
+  on public.game_bans for select to authenticated
+  using (user_id = auth.uid());
+
+grant select on public.website_block_status to anon, authenticated;
+drop policy if exists "Anyone can read website block status" on public.website_block_status;
+create policy "Anyone can read website block status"
+  on public.website_block_status for select to anon, authenticated
+  using (id = 1);
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'admin-abuse-music',
+  'admin-abuse-music',
+  true,
+  10485760,
+  array['audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/mp4']
+)
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Anyone can listen to admin abuse music" on storage.objects;
+create policy "Anyone can listen to admin abuse music"
+  on storage.objects for select to anon, authenticated
+  using (bucket_id = 'admin-abuse-music');
+
+drop policy if exists "Game admins can upload admin abuse music" on storage.objects;
+create policy "Game admins can upload admin abuse music"
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'admin-abuse-music'
+    and (storage.foldername(name))[1] = 'admin-abuse'
+    and (storage.foldername(name))[2] = auth.uid()::text
+    and public.is_game_admin()
+  );
+
+drop policy if exists "Game admins can remove their own admin abuse music" on storage.objects;
+create policy "Game admins can remove their own admin abuse music"
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'admin-abuse-music'
+    and (storage.foldername(name))[1] = 'admin-abuse'
+    and (storage.foldername(name))[2] = auth.uid()::text
+    and public.is_game_admin()
+  );
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'admin_abuse_events'
+  ) then
+    execute 'alter publication supabase_realtime add table public.admin_abuse_events';
+  end if;
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'game_bans'
+  ) then
+    execute 'alter publication supabase_realtime add table public.game_bans';
+  end if;
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'website_block_status'
+  ) then
+    execute 'alter publication supabase_realtime add table public.website_block_status';
+  end if;
+end;
+$$;

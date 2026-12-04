@@ -158,7 +158,40 @@ body.training.touch #trainBar{margin-top:34px}
 .card.locked span{color:var(--mute)}
 .reward-note{min-height:18px;color:var(--mute);font-size:12px}
 .reward-note.error{color:var(--p1)}
+.admin-panel{border-color:#7656a8;border-top-color:#bd8cff}
+.admin-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;align-items:end}
+.admin-form label{display:flex;flex-direction:column;gap:4px;color:var(--mute);font-size:12px}
+.admin-form input,.admin-form select{min-width:0;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:8px;font:inherit}
+.admin-form textarea{min-width:0;min-height:74px;resize:vertical;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:8px;font:inherit}
+.admin-form button{background:#bd8cff;color:#17120a;border:0;border-radius:4px;padding:9px 12px;font:700 13px var(--body);cursor:pointer}
+.admin-form button:disabled{opacity:.55;cursor:wait}
+.admin-status{min-height:18px;color:var(--mute);font-size:12px}
+.admin-status.error{color:var(--p1)}
+.admin-block{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.admin-block h3{margin:0;font:700 16px var(--display)}
+.admin-abuse-notice{position:fixed;z-index:900;top:max(12px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(680px,calc(100vw - 24px));padding:12px 16px;border:2px solid #bd8cff;border-radius:8px;background:#1c1530;box-shadow:0 12px 36px #000b;text-align:center}
+.admin-abuse-notice b{display:block;color:#e3c9ff;font:700 20px var(--display)}
+.admin-abuse-notice p{margin:4px 0 8px;overflow-wrap:anywhere}
+.admin-abuse-notice audio{width:min(100%,420px)}
+.captcha-wrap{display:flex;justify-content:center;min-height:78px}
+.captcha-note{min-height:18px;color:var(--mute);font-size:12px}
+.website-block-screen{position:fixed;inset:0;z-index:1300;display:grid;place-items:center;padding:24px;background:rgba(5,8,14,.98);text-align:center}
+.website-block-card{width:min(100%,560px);padding:24px;background:var(--panel);border:2px solid #bd8cff;border-radius:8px;box-shadow:0 18px 60px #000b}
+.website-block-card h1{font-family:var(--display);font-size:clamp(28px,6vw,42px);color:#e3c9ff}
+.website-block-card p{color:var(--fg);overflow-wrap:anywhere}
+.website-block-card button{background:#bd8cff;color:#17120a;border:0;border-radius:5px;padding:10px 14px;font:700 14px var(--body);cursor:pointer}
+.website-block-card button+button{margin-left:8px}
+.website-block-status{color:var(--mute);font-size:12px}
 </style>
+
+<section id="websiteBlockScreen" class="website-block-screen" role="alert" aria-live="assertive">
+  <div class="website-block-card">
+    <h1 id="websiteBlockTitle">Comprobando el estado de la web…</h1>
+    <p id="websiteBlockReason">Conectando con el servidor.</p>
+    <button id="websiteAdminAccess" type="button" hidden>Acceso de administración</button>
+    <button id="websiteRetry" type="button" hidden>Reintentar</button>
+  </div>
+</section>
 
 <section id="authScreen" class="auth-screen" aria-label="Inicio de sesión">
   <div class="auth-card">
@@ -167,6 +200,8 @@ body.training.touch #trainBar{margin-top:34px}
     <form id="authForm">
       <label><input id="authEmail" type="email" autocomplete="email" placeholder="Correo electrónico" required></label>
       <label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Contraseña" required></label>
+      <div id="authCaptcha" class="captcha-wrap" aria-label="Verificación hCaptcha"></div>
+      <p id="captchaNote" class="captcha-note" role="status"></p>
       <div class="auth-actions">
         <button type="submit" class="primary">Entrar</button>
         <button type="button" id="authSignUp" class="secondary">Crear cuenta</button>
@@ -186,6 +221,11 @@ body.training.touch #trainBar{margin-top:34px}
       <button id="signOut" type="button">Cerrar sesión</button>
     </div>
   </div>
+  <aside id="adminAbuseNotice" class="admin-abuse-notice" role="alert" hidden>
+    <b>¡ADMIN ABUSE EN VIVO!</b>
+    <p id="adminAbuseMessage"></p>
+    <audio id="adminAbuseAudio" controls preload="none" hidden></audio>
+  </aside>
   <header>
     <h1>Smash de Criaturas</h1>
     <p>Combate de plataformas para 1 o 2 jugadores. 20 criaturas originales, cada una con 4 skins y cada skin con su propio efecto especial. Modos Versus, Relevo, Supervivencia, Boss Rush, Vóley y Entrenamiento, con editor de escenarios, trampas, sobrecarga ULTRA, pegatinas, amuletos, modificadores, objetos locos, burlas, agarre al borde, escudo y voltereta de esquiva.</p>
@@ -228,6 +268,47 @@ body.training.touch #trainBar{margin-top:34px}
       </div>
       <div id="collectionGrid" class="collection-grid"></div>
       <div id="rewardNote" class="reward-note" role="status">Cargando colección…</div>
+    </section>
+    <section id="adminPanel" class="reward-panel admin-panel" aria-label="Panel de administración" hidden>
+      <div class="reward-head"><h2>Panel de administración</h2><span>Acceso autorizado por Supabase</span></div>
+      <p class="mh">Otorga gemas y/o desbloquea un personaje para una cuenta registrada. Las acciones quedan auditadas.</p>
+      <form id="adminForm" class="admin-form">
+        <label>Correo de la cuenta<input id="adminTargetEmail" type="email" autocomplete="off" required placeholder="jugador@ejemplo.com"></label>
+        <label>Gemas a otorgar<input id="adminGemAmount" type="number" min="0" max="100000" step="1" value="0"></label>
+        <label>Personaje a desbloquear<select id="adminCharacter"><option value="">No otorgar personaje</option></select></label>
+        <button type="submit">Aplicar recompensa</button>
+      </form>
+      <div id="adminStatus" class="admin-status" role="status"></div>
+      <div class="admin-block">
+        <h3>Bloquear o desbloquear cuenta</h3>
+        <form id="adminBanForm" class="admin-form">
+          <label>Correo de la cuenta<input id="adminBanEmail" type="email" autocomplete="off" required placeholder="jugador@ejemplo.com"></label>
+          <label>Acción<select id="adminBanAction"><option value="ban">Bloquear</option><option value="unban">Desbloquear</option></select></label>
+          <label>Motivo del bloqueo<input id="adminBanReason" type="text" maxlength="300" placeholder="Motivo (obligatorio al bloquear)"></label>
+          <button type="submit">Aplicar acción</button>
+        </form>
+        <div id="adminBanStatus" class="admin-status" role="status"></div>
+      </div>
+      <div class="admin-block">
+        <h3>Anuncio de admin abuse en vivo</h3>
+        <form id="adminAbuseForm" class="admin-form">
+          <label>Mensaje para todos<input id="adminAbuseText" type="text" maxlength="300" required placeholder="¡Admin abuse en vivo!"></label>
+          <label>Música (MP3, OGG, WAV o M4A; máximo 10 MB)<input id="adminAbuseMusic" type="file" accept="audio/mpeg,audio/ogg,audio/wav,audio/mp4,.mp3,.ogg,.wav,.m4a"></label>
+          <button type="submit">Publicar en vivo</button>
+          <button id="endAdminAbuse" type="button">Terminar evento</button>
+        </form>
+        <div id="adminAbuseStatus" class="admin-status" role="status"></div>
+      </div>
+      <div class="admin-block">
+        <h3>Bloqueo global de la web</h3>
+        <div id="websiteBlockAdminStatus" class="website-block-status"></div>
+        <form id="websiteBlockForm" class="admin-form">
+          <label>Acción<select id="websiteBlockAction"><option value="block">Bloquear la web</option><option value="unblock">Desbloquear la web</option></select></label>
+          <label>Motivo visible para todos<textarea id="websiteBlockReasonInput" maxlength="300" placeholder="Escribe el motivo del bloqueo"></textarea></label>
+          <button type="submit">Aplicar cambio</button>
+        </form>
+        <div id="websiteBlockStatus" class="admin-status" role="status"></div>
+      </div>
     </section>
   </section>
 
@@ -2064,9 +2145,50 @@ requestAnimationFrame(frame);
     'https://wyylbnxfxskjajmijbcm.supabase.co',
     'sb_publishable_G6yXqhqq3fOjd1AxhCzdxA_PVaTe0vs'
   )
+  const HCAPTCHA_SITE_KEY = '4142cf00-fac4-4424-a820-ecf4d07cbb24'
+  const captchaNote = document.querySelector('#captchaNote')
+  let captchaWidget = null
+  const captchaWidgetReady = (async () => {
+    if (!HCAPTCHA_SITE_KEY || HCAPTCHA_SITE_KEY === 'PEGA_TU_SITE_KEY_PUBLICA') {
+      throw new Error('Falta el Site Key público de hCaptcha. Sustituye PEGA_TU_SITE_KEY_PUBLICA en index.html; no uses el Secret Key.')
+    }
+
+    await new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = 'https://js.hcaptcha.com/1/api.js?render=explicit'
+      script.async = true
+      script.defer = true
+      script.onload = resolve
+      script.onerror = () => reject(new Error('No se pudo cargar hCaptcha.'))
+      document.head.append(script)
+    })
+    captchaWidget = window.hcaptcha.render('authCaptcha', {
+      sitekey: HCAPTCHA_SITE_KEY,
+      'error-callback': (error) => {
+        captchaNote.textContent = 'hCaptcha rechazó la clave o el dominio. Comprueba el Site Key y los hostnames permitidos en hCaptcha.'
+        console.error('hCaptcha rechazó la clave o el dominio:', error)
+      }
+    })
+    return captchaWidget
+  })()
+  captchaWidgetReady.catch((error) => {
+    captchaNote.textContent = error.message
+    console.error('No se pudo inicializar hCaptcha:', error.message)
+  })
+
+  const getCaptchaToken = async () => {
+    const widget = await captchaWidgetReady
+    const token = window.hcaptcha.getResponse(widget)
+    if (!token) throw new Error('Completa la verificación hCaptcha.')
+    return token
+  }
+  const resetCaptcha = () => {
+    if (captchaWidget !== null) window.hcaptcha.reset(captchaWidget)
+  }
 
   const authScreen = document.querySelector('#authScreen')
   const app = document.querySelector('#app')
+  const websiteBlockScreen = document.querySelector('#websiteBlockScreen')
   const authForm = document.querySelector('#authForm')
   const authEmail = document.querySelector('#authEmail')
   const authPassword = document.querySelector('#authPassword')
@@ -2076,6 +2198,12 @@ requestAnimationFrame(frame);
   const collectionGrid = document.querySelector('#collectionGrid')
   let matchRequest = null
   let matchFinished = false
+  let adminAbuseChannel = null
+  let gameBanChannel = null
+  let websiteBlockChannel = null
+  let activeAdminAbuseId = null
+  let websiteBlockStatus = null
+  let currentUserIsAdmin = false
   let progress = { gems: 0, unlocked_characters: ['fox', 'otter'], completed_matches: 0 }
 
   const setAuthMessage = (message, error = false) => {
@@ -2086,6 +2214,54 @@ requestAnimationFrame(frame);
   const setRewardNote = (message, error = false) => {
     rewardNote.textContent = message
     rewardNote.classList.toggle('error', error)
+  }
+
+  const showWebsiteBlockStatusError = (error) => {
+    websiteBlockScreen.hidden = false
+    document.querySelector('#websiteBlockTitle').textContent = 'No se pudo comprobar el estado de la web'
+    document.querySelector('#websiteBlockReason').textContent = error.message
+    document.querySelector('#websiteAdminAccess').hidden = true
+    document.querySelector('#websiteRetry').hidden = false
+    authScreen.hidden = true
+    app.hidden = true
+    console.error('No se pudo comprobar el estado de la web:', error.message)
+  }
+
+  const renderWebsiteBlockStatus = (status) => {
+    websiteBlockStatus = status
+    const blocked = Boolean(status.is_blocked)
+    const adminStatus = document.querySelector('#websiteBlockAdminStatus')
+    document.querySelector('#websiteBlockAction').value = blocked ? 'unblock' : 'block'
+    adminStatus.textContent = `Estado actual: ${blocked ? `bloqueada — ${status.reason}` : 'disponible'}.`
+
+    if (!blocked || currentUserIsAdmin) {
+      websiteBlockScreen.hidden = true
+      document.querySelector('#websiteRetry').hidden = true
+      document.querySelector('#authSignUp').hidden = false
+      document.querySelector('#authGuest').hidden = false
+      if (!blocked && !window.currentLogin?.id) {
+        app.hidden = true
+        authScreen.hidden = false
+      }
+      if (!blocked && window.currentLogin?.id) {
+        app.hidden = false
+        authScreen.hidden = true
+      }
+      return
+    }
+
+    websiteBlockScreen.hidden = false
+    document.querySelector('#websiteBlockTitle').textContent = 'WEB BLOQUEADA'
+    document.querySelector('#websiteBlockReason').textContent = status.reason
+    document.querySelector('#websiteAdminAccess').textContent = window.currentLogin?.id
+      ? 'Cerrar sesión / acceso de administración'
+      : 'Acceso de administración'
+    document.querySelector('#websiteAdminAccess').hidden = false
+    document.querySelector('#websiteRetry').hidden = true
+    document.querySelector('#authSignUp').hidden = true
+    document.querySelector('#authGuest').hidden = true
+    app.hidden = true
+    authScreen.hidden = true
   }
 
   const renderProgress = (value) => {
@@ -2121,14 +2297,181 @@ requestAnimationFrame(frame);
     }
   }
 
+  const clearAdminAbuseNotice = () => {
+    activeAdminAbuseId = null
+    document.querySelector('#adminAbuseNotice').hidden = true
+    const audio = document.querySelector('#adminAbuseAudio')
+    audio.pause()
+    audio.removeAttribute('src')
+    audio.hidden = true
+    audio.load()
+  }
+
+  const removeRealtimeChannels = async () => {
+    if (adminAbuseChannel) await supabase.removeChannel(adminAbuseChannel)
+    if (gameBanChannel) await supabase.removeChannel(gameBanChannel)
+    adminAbuseChannel = null
+    gameBanChannel = null
+  }
+
+  const renderAdminAbuseEvent = (event) => {
+    if (!event?.active) {
+      if (!event || event.id === activeAdminAbuseId) clearAdminAbuseNotice()
+      return
+    }
+
+    activeAdminAbuseId = event.id
+    document.querySelector('#adminAbuseMessage').textContent = event.message
+    const audio = document.querySelector('#adminAbuseAudio')
+    if (event.music_path) {
+      audio.src = supabase.storage.from('admin-abuse-music').getPublicUrl(event.music_path).data.publicUrl
+      audio.hidden = false
+    } else {
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.hidden = true
+    }
+    document.querySelector('#adminAbuseNotice').hidden = false
+  }
+
+  const subscribeToAdminAbuse = async () => {
+    if (adminAbuseChannel) await supabase.removeChannel(adminAbuseChannel)
+    adminAbuseChannel = supabase
+      .channel('admin-abuse-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'admin_abuse_events' }, (payload) => {
+        renderAdminAbuseEvent(payload.new)
+      })
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('No se pudo conectar al canal de admin abuse:', status)
+          setRewardNote('No se pudo conectar con los anuncios en vivo. Revisa Supabase Realtime.', true)
+        }
+      })
+
+    const { data, error } = await supabase
+      .from('admin_abuse_events')
+      .select('id, message, music_path, active')
+      .eq('active', true)
+      .maybeSingle()
+    if (error) throw error
+    renderAdminAbuseEvent(data)
+  }
+
+  const subscribeToGameBan = async (userId) => {
+    if (gameBanChannel) await supabase.removeChannel(gameBanChannel)
+    gameBanChannel = supabase
+      .channel(`game-ban-${userId}`)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'game_bans',
+        filter: `user_id=eq.${userId}`
+      }, async () => {
+        const { error } = await supabase.auth.signOut()
+        if (error) console.error('No se pudo cerrar la sesión de una cuenta bloqueada:', error.message)
+        await removeRealtimeChannels()
+        app.hidden = true
+        authScreen.hidden = false
+        clearAdminAbuseNotice()
+        setAuthMessage('Esta cuenta ha sido bloqueada por administración.', true)
+      })
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('No se pudo conectar al canal de sanciones:', status)
+          setRewardNote('No se pudo conectar con las notificaciones de sanción.', true)
+        }
+      })
+  }
+
+  const initializeWebsiteBlockStatus = async () => {
+    if (websiteBlockChannel) await supabase.removeChannel(websiteBlockChannel)
+    let receivedRealtimeUpdate = false
+    let resolveSubscription
+    let rejectSubscription
+    const subscriptionReady = new Promise((resolve, reject) => {
+      resolveSubscription = resolve
+      rejectSubscription = reject
+    })
+    websiteBlockChannel = supabase
+      .channel('website-block-status')
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'website_block_status',
+        filter: 'id=eq.1'
+      }, (payload) => {
+        receivedRealtimeUpdate = true
+        renderWebsiteBlockStatus(payload.new)
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') resolveSubscription()
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          const error = new Error(`Realtime devolvió el estado ${status}.`)
+          showWebsiteBlockStatusError(error)
+          rejectSubscription(error)
+        }
+      })
+
+    await subscriptionReady
+    const { data, error } = await supabase
+      .from('website_block_status')
+      .select('id, is_blocked, reason, updated_at')
+      .eq('id', 1)
+      .single()
+    if (error) throw error
+    if (!receivedRealtimeUpdate) renderWebsiteBlockStatus(data)
+  }
+
   const showApp = async (user) => {
+    const { data: banned, error: banCheckError } = await supabase.rpc('is_game_banned')
+    if (banCheckError) throw banCheckError
+    if (banned) {
+      const { error } = await supabase.auth.signOut()
+      if (error) console.error('No se pudo cerrar la sesión de una cuenta bloqueada:', error.message)
+      await removeRealtimeChannels()
+      clearAdminAbuseNotice()
+      window.currentLogin = null
+      currentUserIsAdmin = false
+      app.hidden = true
+      authScreen.hidden = false
+      setAuthMessage('Esta cuenta ha sido bloqueada por administración.', true)
+      return false
+    }
+    const { data: isAdmin, error: adminCheckError } = await supabase.rpc('is_game_admin')
+    if (adminCheckError) throw adminCheckError
+    currentUserIsAdmin = Boolean(isAdmin)
+    if (websiteBlockStatus?.is_blocked && !currentUserIsAdmin) {
+      const { error } = await supabase.auth.signOut()
+      if (error) console.error('No se pudo cerrar la sesión mientras la web está bloqueada:', error.message)
+      window.currentLogin = null
+      app.hidden = true
+      authScreen.hidden = true
+      renderWebsiteBlockStatus(websiteBlockStatus)
+      return false
+    }
     const isGuest = Boolean(user?.is_anonymous)
-    window.currentLogin = { tipo: isGuest ? 'invitado' : 'cuenta', email: user?.email || '' }
+    window.currentLogin = { id: user.id, tipo: isGuest ? 'invitado' : 'cuenta', email: user?.email || '' }
     document.querySelector('#profileEmail').textContent = user?.email || 'Invitado'
     document.querySelector('#profileKind').textContent = isGuest ? 'Cuenta de invitado sincronizada' : 'Cuenta sincronizada'
+    document.querySelector('#adminPanel').hidden = true
     authScreen.hidden = true
     app.hidden = false
+    renderWebsiteBlockStatus(websiteBlockStatus)
     await loadProgress()
+    await loadAdminPanel()
+    try {
+      await subscribeToAdminAbuse()
+    } catch (error) {
+      setRewardNote('No se pudieron cargar los anuncios en vivo. Ejecuta supabase/rewards.sql y revisa Realtime.', true)
+      console.error('No se pudieron cargar los anuncios en vivo:', error.message)
+    }
+    try {
+      await subscribeToGameBan(user.id)
+    } catch (error) {
+      setRewardNote('No se pudieron activar las notificaciones de sanción.', true)
+      console.error('No se pudieron activar las notificaciones de sanción:', error.message)
+    }
+    return true
   }
 
   window.registrarLog = async (evento, detalle) => {
@@ -2180,6 +2523,236 @@ requestAnimationFrame(frame);
     notify: (message) => setRewardNote(message)
   }
 
+  const setAdminStatus = (message, error = false) => {
+    const status = document.querySelector('#adminStatus')
+    status.textContent = message
+    status.classList.toggle('error', error)
+  }
+
+  const setAdminBanStatus = (message, error = false) => {
+    const status = document.querySelector('#adminBanStatus')
+    status.textContent = message
+    status.classList.toggle('error', error)
+  }
+
+  const setAdminAbuseStatus = (message, error = false) => {
+    const status = document.querySelector('#adminAbuseStatus')
+    status.textContent = message
+    status.classList.toggle('error', error)
+  }
+
+  const setWebsiteBlockStatus = (message, error = false) => {
+    const status = document.querySelector('#websiteBlockStatus')
+    status.textContent = message
+    status.classList.toggle('error', error)
+  }
+
+  const loadAdminPanel = async () => {
+    try {
+      const { data, error } = await supabase.rpc('is_game_admin')
+      if (error) throw error
+      if (!data) return
+      const panel = document.querySelector('#adminPanel')
+      const characterSelect = document.querySelector('#adminCharacter')
+      characterSelect.replaceChildren()
+      const noCharacter = document.createElement('option')
+      noCharacter.value = ''
+      noCharacter.textContent = 'No otorgar personaje'
+      characterSelect.append(noCharacter)
+      for (const character of window.rewardsCatalog) {
+        const option = document.createElement('option')
+        option.value = character.id
+        option.textContent = character.name
+        characterSelect.append(option)
+      }
+      panel.hidden = false
+    } catch (error) {
+      setRewardNote('Actualiza las funciones de Supabase con supabase/rewards.sql para habilitar el panel de administración.', true)
+      console.error('No se pudo comprobar el permiso de administración:', error.message)
+    }
+  }
+
+  document.querySelector('#adminForm').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const submit = form.querySelector('button[type="submit"]')
+    const targetEmail = document.querySelector('#adminTargetEmail').value.trim()
+    const gemsToAdd = Number(document.querySelector('#adminGemAmount').value)
+    const characterId = document.querySelector('#adminCharacter').value || null
+    if (!targetEmail || !Number.isInteger(gemsToAdd) || gemsToAdd < 0 || gemsToAdd > 100000 || (!gemsToAdd && !characterId)) {
+      setAdminStatus('Indica un correo válido y gemas o un personaje para otorgar.', true)
+      return
+    }
+
+    submit.disabled = true
+    setAdminStatus('Aplicando recompensa…')
+    try {
+      const { data, error } = await supabase.rpc('grant_player_rewards', {
+        p_target_email: targetEmail,
+        p_gems_to_add: gemsToAdd,
+        p_character_id: characterId
+      })
+      if (error) throw error
+      if (window.currentLogin.email.toLowerCase() === targetEmail.toLowerCase()) {
+        renderProgress(data)
+      }
+      const rewards = [
+        data.gems_added ? `${data.gems_added} gemas` : '',
+        data.character_added ? `personaje ${new Map(window.rewardsCatalog.map((item) => [item.id, item.name])).get(data.character_added)}` : characterId ? 'el personaje ya estaba desbloqueado' : ''
+      ].filter(Boolean).join(' y ')
+      setAdminStatus(`Recompensa aplicada a ${data.target_email}: ${rewards}. Saldo: ${data.gems} gemas.`)
+    } catch (error) {
+      setAdminStatus('No se pudo aplicar la recompensa: ' + error.message, true)
+      console.error('No se pudo otorgar la recompensa:', error.message)
+    } finally {
+      submit.disabled = false
+    }
+  })
+
+  document.querySelector('#adminBanForm').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const submit = form.querySelector('button[type="submit"]')
+    const targetEmail = document.querySelector('#adminBanEmail').value.trim()
+    const banned = document.querySelector('#adminBanAction').value === 'ban'
+    const reason = document.querySelector('#adminBanReason').value.trim()
+    if (!targetEmail || (banned && !reason)) {
+      setAdminBanStatus('Indica el correo y un motivo para bloquear la cuenta.', true)
+      return
+    }
+
+    submit.disabled = true
+    setAdminBanStatus(banned ? 'Bloqueando cuenta…' : 'Desbloqueando cuenta…')
+    try {
+      const { data, error } = await supabase.rpc('set_player_ban', {
+        p_target_email: targetEmail,
+        p_banned: banned,
+        p_reason: reason
+      })
+      if (error) throw error
+      setAdminBanStatus(`${data.target_email}: cuenta ${data.banned ? 'bloqueada' : 'desbloqueada'}.`)
+      form.reset()
+    } catch (error) {
+      setAdminBanStatus('No se pudo actualizar el bloqueo: ' + error.message, true)
+      console.error('No se pudo actualizar el bloqueo:', error.message)
+    } finally {
+      submit.disabled = false
+    }
+  })
+
+  document.querySelector('#adminAbuseForm').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const submit = form.querySelector('button[type="submit"]')
+    const message = document.querySelector('#adminAbuseText').value.trim()
+    const file = document.querySelector('#adminAbuseMusic').files[0] || null
+    const mimeTypes = {
+      mp3: 'audio/mpeg',
+      ogg: 'audio/ogg',
+      wav: 'audio/wav',
+      m4a: 'audio/mp4'
+    }
+    let uploadedPath = null
+
+    if (!message || message.length > 300) {
+      setAdminAbuseStatus('El mensaje debe tener entre 1 y 300 caracteres.', true)
+      return
+    }
+    if (file && (file.size > 10485760 || !mimeTypes[file.name.split('.').pop().toLowerCase()])) {
+      setAdminAbuseStatus('Sube MP3, OGG, WAV o M4A de hasta 10 MB.', true)
+      return
+    }
+
+    submit.disabled = true
+    setAdminAbuseStatus('Publicando anuncio en vivo…')
+    try {
+      if (file) {
+        const extension = file.name.split('.').pop().toLowerCase()
+        const uploadPath = `admin-abuse/${window.currentLogin.id}/${crypto.randomUUID()}.${extension}`
+        const { error } = await supabase.storage
+          .from('admin-abuse-music')
+          .upload(uploadPath, file, { contentType: mimeTypes[extension], upsert: false })
+        if (error) throw error
+        uploadedPath = uploadPath
+      }
+
+      const { error } = await supabase.rpc('create_admin_abuse', {
+        p_message: message,
+        p_music_path: uploadedPath
+      })
+      if (error) throw error
+      setAdminAbuseStatus('Anuncio publicado para todos los jugadores conectados.')
+      form.reset()
+    } catch (error) {
+      let cleanupNote = ''
+      if (uploadedPath) {
+        try {
+          const { error: cleanupError } = await supabase.storage
+            .from('admin-abuse-music')
+            .remove([uploadedPath])
+          if (cleanupError) {
+            cleanupNote = ` No se pudo limpiar el archivo subido (${cleanupError.message}).`
+          }
+        } catch (cleanupError) {
+          cleanupNote = ` No se pudo limpiar el archivo subido (${cleanupError.message}).`
+        }
+      }
+      setAdminAbuseStatus('No se pudo publicar el anuncio: ' + error.message + cleanupNote, true)
+      console.error('No se pudo publicar el anuncio:', error.message)
+    } finally {
+      submit.disabled = false
+    }
+  })
+
+  document.querySelector('#endAdminAbuse').addEventListener('click', async (event) => {
+    const button = event.currentTarget
+    button.disabled = true
+    setAdminAbuseStatus('Terminando el evento…')
+    try {
+      const { error } = await supabase.rpc('end_admin_abuse')
+      if (error) throw error
+      setAdminAbuseStatus('El evento ha terminado.')
+    } catch (error) {
+      setAdminAbuseStatus('No se pudo terminar el evento: ' + error.message, true)
+      console.error('No se pudo terminar el evento:', error.message)
+    } finally {
+      button.disabled = false
+    }
+  })
+
+  document.querySelector('#websiteBlockForm').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const submit = form.querySelector('button[type="submit"]')
+    const shouldBlock = document.querySelector('#websiteBlockAction').value === 'block'
+    const reason = document.querySelector('#websiteBlockReasonInput').value.trim()
+    if (shouldBlock && !reason) {
+      setWebsiteBlockStatus('Escribe la razón que verán los jugadores.', true)
+      return
+    }
+
+    submit.disabled = true
+    setWebsiteBlockStatus(shouldBlock ? 'Bloqueando la web…' : 'Desbloqueando la web…')
+    try {
+      const { data, error } = await supabase.rpc('set_website_block', {
+        p_blocked: shouldBlock,
+        p_reason: reason
+      })
+      if (error) throw error
+      renderWebsiteBlockStatus(data)
+      setWebsiteBlockStatus(data.is_blocked
+        ? 'Web bloqueada; los jugadores ya ven el motivo.'
+        : 'Web desbloqueada.')
+      form.reset()
+      document.querySelector('#websiteBlockAction').value = data.is_blocked ? 'unblock' : 'block'
+    } catch (error) {
+      setWebsiteBlockStatus('No se pudo cambiar el bloqueo: ' + error.message, true)
+      console.error('No se pudo cambiar el bloqueo de la web:', error.message)
+    } finally {
+      submit.disabled = false
+    }
+  })
+
   document.querySelector('#buyPack').addEventListener('click', async (event) => {
     const button = event.currentTarget
     button.disabled = true
@@ -2210,15 +2783,54 @@ requestAnimationFrame(frame);
     event.currentTarget.setAttribute('aria-expanded', String(!menu.hidden))
   })
 
+  document.querySelector('#websiteAdminAccess').addEventListener('click', async () => {
+    try {
+      if (window.currentLogin?.id) {
+        const { error } = await supabase.auth.signOut()
+        if (error) throw error
+        await removeRealtimeChannels()
+        clearAdminAbuseNotice()
+      }
+      window.currentLogin = null
+      currentUserIsAdmin = false
+      app.hidden = true
+      websiteBlockScreen.hidden = true
+      authScreen.hidden = false
+      document.querySelector('#authSignUp').hidden = true
+      document.querySelector('#authGuest').hidden = true
+      setAuthMessage('Inicia sesión con una cuenta autorizada para administrar la web.')
+    } catch (error) {
+      setAuthMessage('No se pudo abrir el acceso de administración: ' + error.message, true)
+      console.error('No se pudo abrir el acceso de administración:', error.message)
+    }
+  })
+
+  document.querySelector('#websiteRetry').addEventListener('click', async (event) => {
+    const button = event.currentTarget
+    button.disabled = true
+    try {
+      await restoreSession()
+    } catch (error) {
+      showWebsiteBlockStatusError(error)
+    } finally {
+      button.disabled = false
+    }
+  })
+
   document.querySelector('#signOut').addEventListener('click', async () => {
     try {
       const { error } = await supabase.auth.signOut()
       if (error) throw error
+      await removeRealtimeChannels()
+      clearAdminAbuseNotice()
+      window.currentLogin = null
+      currentUserIsAdmin = false
       app.hidden = true
       authScreen.hidden = false
       document.querySelector('#profileMenu').hidden = true
       document.querySelector('#profileButton').setAttribute('aria-expanded', 'false')
       setAuthMessage('')
+      if (websiteBlockStatus?.is_blocked) renderWebsiteBlockStatus(websiteBlockStatus)
     } catch (error) {
       setRewardNote('No se pudo cerrar sesión: ' + error.message, true)
       return
@@ -2229,15 +2841,20 @@ requestAnimationFrame(frame);
     event.preventDefault()
     setAuthMessage('Iniciando sesión...')
     try {
+      const captchaToken = await getCaptchaToken()
       const { data, error } = await supabase.auth.signInWithPassword({
         email: authEmail.value.trim(),
-        password: authPassword.value
+        password: authPassword.value,
+        options: { captchaToken }
       })
       if (error) throw error
-      await showApp(data.user)
-      window.registrarLog('conexion_cuenta', 'Inicio de sesión con cuenta')
+      if (await showApp(data.user)) {
+        window.registrarLog('conexion_cuenta', 'Inicio de sesión con cuenta')
+      }
     } catch (error) {
       setAuthMessage('No se pudo iniciar sesión: ' + error.message, true)
+    } finally {
+      resetCaptcha()
     }
   })
 
@@ -2248,42 +2865,55 @@ requestAnimationFrame(frame);
     }
     setAuthMessage('Creando cuenta...')
     try {
+      const captchaToken = await getCaptchaToken()
       const { data, error } = await supabase.auth.signUp({
         email: authEmail.value.trim(),
-        password: authPassword.value
+        password: authPassword.value,
+        options: { captchaToken }
       })
       if (error) throw error
       if (data.session) {
-        await showApp(data.user)
-        window.registrarLog('conexion_cuenta', 'Cuenta creada e inicio de sesión')
+        if (await showApp(data.user)) {
+          window.registrarLog('conexion_cuenta', 'Cuenta creada e inicio de sesión')
+        }
       } else {
         setAuthMessage('Cuenta creada. Revisa tu correo para confirmar el registro.')
       }
     } catch (error) {
       setAuthMessage('No se pudo crear la cuenta: ' + error.message, true)
+    } finally {
+      resetCaptcha()
     }
   })
 
   document.querySelector('#authGuest').addEventListener('click', async () => {
     setAuthMessage('Preparando invitado...')
     try {
-      const { data, error } = await supabase.auth.signInAnonymously()
+      const captchaToken = await getCaptchaToken()
+      const { data, error } = await supabase.auth.signInAnonymously({
+        options: { captchaToken }
+      })
       if (error) throw error
-      await showApp(data.user)
-      window.registrarLog('conexion_invitado', 'Entrada como invitado')
+      if (await showApp(data.user)) {
+        window.registrarLog('conexion_invitado', 'Entrada como invitado')
+      }
     } catch (error) {
       setAuthMessage('No se pudo crear el invitado. Activa Anonymous Sign-Ins en Supabase: ' + error.message, true)
+    } finally {
+      resetCaptcha()
     }
   })
 
-  supabase.auth.getSession().then(async ({ data, error }) => {
+  async function restoreSession() {
+    await initializeWebsiteBlockStatus()
+    const { data, error } = await supabase.auth.getSession()
     if (error) throw error
     if (!data.session) return
-    await showApp(data.session.user)
-    window.registrarLog(data.session.user.is_anonymous ? 'conexion_invitado' : 'conexion_cuenta', 'Sesión existente restaurada')
-  }).catch((error) => {
-    setAuthMessage('No se pudo recuperar la sesión: ' + error.message, true)
-    console.error('No se pudo recuperar la sesión:', error.message)
-  })
+    if (await showApp(data.session.user)) {
+      window.registrarLog(data.session.user.is_anonymous ? 'conexion_invitado' : 'conexion_cuenta', 'Sesión existente restaurada')
+    }
+  }
+
+  restoreSession().catch(showWebsiteBlockStatusError)
 </script>
 </html>

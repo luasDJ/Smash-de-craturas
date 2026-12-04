@@ -4,6 +4,17 @@
 
 1. Ejecuta [`supabase/rewards.sql`](./supabase/rewards.sql) en el SQL Editor del proyecto Supabase.
 2. En **Authentication → Providers**, habilita Email y **Anonymous Sign-Ins** para permitir el acceso de invitado.
-3. La aplicación da 30 gemas al terminar una partida (no Entrenamiento). Los sobres cuestan 100 gemas; pueden desbloquear un personaje o dar 50 gemas. Los personajes repetidos compensan 50 gemas.
+3. En **Authentication → Bot and Abuse Protection → CAPTCHA**, selecciona hCaptcha y pega allí el **secret key** de hCaptcha. En el HTML configura el **site key público** en `HCAPTCHA_SITE_KEY`; es el valor que se puede mostrar en el navegador. En la configuración del sitio hCaptcha, autoriza `localhost` y el hostname exacto del dominio publicado (sin protocolo ni puerto). No pongas el secret key en el HTML.
+4. Para autorizar tu cuenta como administradora, inicia sesión y ejecuta en el SQL Editor (reemplaza el correo):
 
-El progreso se guarda por cuenta. No configures la `service_role` key en la web; la clave publicable del cliente es suficiente.
+   ```sql
+   insert into public.game_admins (user_id)
+   select id from auth.users where lower(email) = lower('TU_CORREO')
+   on conflict (user_id) do nothing;
+   ```
+
+5. La aplicación da 30 gemas al terminar una partida (no Entrenamiento). Los sobres cuestan 100 gemas; pueden desbloquear un personaje o dar 50 gemas. Los personajes repetidos compensan 50 gemas.
+
+El panel aparece solo para cuentas añadidas a `game_admins`. Permite otorgar gemas/personajes, bloquear o desbloquear cuentas registradas por correo, bloquear toda la web mostrando un motivo y publicar un anuncio en vivo con audio opcional. Un administrador autorizado puede seguir entrando para desbloquear la web. Los bloqueos de cuentas se aplican en las funciones de Supabase y se notifican a las sesiones abiertas. Los avisos usan Supabase Realtime; la música se guarda en el bucket `admin-abuse-music` (máximo 10 MB por archivo; MP3, OGG, WAV o M4A). Cada jugador debe pulsar reproducir en el control de audio.
+
+`SMASH26` desbloquea los personajes ocultos; no es una credencial administrativa porque el código del juego es público. No configures la `service_role` key en la web; la clave publicable del cliente es suficiente.
