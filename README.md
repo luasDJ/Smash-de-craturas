@@ -21,15 +21,15 @@ El panel aparece solo para cuentas añadidas a `game_admins`. Permite otorgar ge
 
 ## Combate y chat online
 
-El combate online usa canales Broadcast de Supabase Realtime. No hace falta crear tablas nuevas para las salas o el chat:
+El combate online usa canales Broadcast y Presence de Supabase Realtime. No hace falta crear tablas nuevas para las salas, el matchmaking, los nicknames o el chat:
 
 1. Habilita **Realtime** en el proyecto Supabase.
-2. Mantén habilitado Broadcast para los canales públicos del cliente.
-3. Uno de los jugadores pulsa **Crear sala** y comparte el código.
-4. El otro pulsa **Unirse**, elige personaje y pulsa **Estoy listo**.
-5. El anfitrión pulsa **Iniciar combate** cuando el rival esté listo.
+2. Mantén habilitados Broadcast y Presence para los canales públicos del cliente.
+3. Pulsa **Combate en línea** para buscar rival automáticamente, o usa **Crear sala** y comparte el código.
+4. Cuando se encuentre rival, ambos eligen personaje; el invitado pulsa **Estoy listo** y el anfitrión pulsa **Iniciar combate**.
+5. Las cuentas nuevas guardan el nickname en sus metadatos de autenticación. A las cuentas antiguas sin nickname se les pedirá elegir uno al entrar.
 
-El chat se mantiene dentro de la sala y también aparece durante el combate. Las salas y mensajes son temporales: no requieren base de datos ni se conservan al salir.
+Los nicknames aparecen sobre los paneles de selección y se usan en el chat. Las salas, la cola de matchmaking y los mensajes son temporales: no requieren tablas ni se conservan al salir.
 
 El panel de administración permite entregar pociones x2 por correo o activar cargas globales. Cada carga duplica las 30 gemas de una partida válida y se consume al terminarla. Una carga global queda disponible una vez para cada jugador, incluidos los que se registren más adelante. Vuelve a ejecutar `supabase/rewards.sql` en el SQL Editor para corregir las funciones de entrega y habilitar las nuevas funciones.
 

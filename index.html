@@ -44,7 +44,7 @@ header p{margin:4px 0 0;color:var(--mute);max-width:65ch}
 .startrow{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
 #go{background:var(--accent);color:#17120a;border:0;border-radius:5px;padding:12px 28px;font:700 18px var(--display);cursor:pointer;letter-spacing:.03em}
 #go:hover{filter:brightness(1.08)}
-#go:disabled,#onlineStart:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(.35)}
+#go:disabled,#onlineStart:disabled,#onlineMatchmake:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(.35)}
 .ghost{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:6px 12px;font:600 12px var(--body);cursor:pointer}
 select{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font:inherit}
 .mh{color:var(--mute);font-size:12px}
@@ -193,6 +193,8 @@ body.training.touch #trainBar{margin-top:34px}
 .online-head h2{font:700 20px var(--display);margin:0}
 .online-actions{display:flex;gap:8px;flex-wrap:wrap}
 .online-actions input{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:4px;padding:8px;text-transform:uppercase;letter-spacing:.08em;width:150px}
+.selection-name{color:var(--accent);font:700 14px var(--display);overflow-wrap:anywhere}
+.nickname-screen{z-index:1100}
 .online-status{min-height:18px;color:var(--mute);font-size:12px}
 .online-status.error{color:var(--p1)}
 .online-chat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
@@ -238,10 +240,11 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
 <section id="authScreen" class="auth-screen" aria-label="Inicio de sesión">
   <div class="auth-card">
     <h2>Smash de Criaturas</h2>
-    <p>Inicia sesión para guardar tu actividad o entra como invitado.</p>
+    <p>Inicia sesión o entra como invitado. Al crear cuenta, elige un usuario; las cuentas antiguas sin nickname podrán configurarlo al entrar.</p>
     <form id="authForm">
       <label><input id="authEmail" type="email" autocomplete="email" placeholder="Correo electrónico" required></label>
       <label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Contraseña" required></label>
+      <label><input id="authNickname" type="text" autocomplete="nickname" maxlength="20" placeholder="Usuario / nickname" aria-label="Usuario o nickname"></label>
       <div id="authCaptcha" class="captcha-wrap" aria-label="Verificación hCaptcha"></div>
       <p id="captchaNote" class="captcha-note" role="status"></p>
       <div class="auth-actions">
@@ -251,6 +254,18 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
     </form>
     <button type="button" id="authGuest" class="guest">Continuar como invitado</button>
     <p id="authMessage" class="auth-message" role="status"></p>
+  </div>
+</section>
+
+<section id="nicknameScreen" class="auth-screen nickname-screen" aria-label="Elige tu nickname" hidden>
+  <div class="auth-card">
+    <h2>Elige tu nickname</h2>
+    <p>Elige el nombre que verán los demás en el combate y el chat.</p>
+    <form id="nicknameForm">
+      <label><input id="nicknameInput" type="text" autocomplete="nickname" maxlength="20" placeholder="Tu nickname" required></label>
+      <button type="submit" class="primary">Guardar nickname</button>
+    </form>
+    <p id="nicknameMessage" class="auth-message" role="status"></p>
   </div>
 </section>
 
@@ -293,6 +308,11 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
     </div>
     <div class="startrow">
       <button id="go">¡Combatir!</button>
+      <button type="button" class="ghost" id="onlineMatchmake">Combate en línea</button>
+      <button type="button" class="ghost" id="onlineReady" hidden>Estoy listo</button>
+      <button type="button" class="ghost" id="onlineStart" hidden>Iniciar combate</button>
+      <button type="button" class="ghost" id="onlineLeave" hidden>Salir de la sala</button>
+      <span id="onlineStatus" class="online-status" role="status" aria-live="polite">Crea una sala o busca rival automáticamente.</span>
       <span id="combatBlockNotice" class="admin-status" role="status" hidden>El combate está bloqueado por administración.</span>
       <label id="livesOpt">Vidas <select id="lives"><option>2</option><option selected>3</option><option>5</option></select></label>
       <span class="seg" id="modeSeg" style="--c:var(--accent)"></span>
@@ -312,15 +332,11 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
     <section class="online-panel" aria-label="Combate y chat online">
       <div class="online-head">
         <h2>Combate online</h2>
-        <span id="onlineStatus" class="online-status">Crea una sala o únete con un código.</span>
       </div>
       <div class="online-actions">
         <button type="button" class="ghost" id="onlineCreate">Crear sala</button>
-        <input id="onlineCode" maxlength="8" autocomplete="off" aria-label="Código de sala" placeholder="CÓDIGO">
+        <input id="onlineCode" maxlength="40" autocomplete="off" aria-label="Código de sala" placeholder="CÓDIGO">
         <button type="button" class="ghost" id="onlineJoin">Unirse</button>
-        <button type="button" class="ghost" id="onlineReady" hidden>Estoy listo</button>
-        <button type="button" class="ghost" id="onlineStart" hidden>Iniciar combate</button>
-        <button type="button" class="ghost" id="onlineLeave" hidden>Salir de la sala</button>
       </div>
       <div class="online-chat">
         <div id="onlineChatLog" class="online-chat-log" role="log" aria-live="polite"></div>
@@ -1060,7 +1076,7 @@ function skinOf(i,s){return D[i].skins[s]||D[i].skins[0];}
 function thumb(cv,i,p){const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);c.save();c.translate(64,142);c.scale(1.5,1.5);drawCreature(c,D[i],skinOf(i,sel[p].s),0.5,false);c.restore();}
 function buildPanel(p){
  const el=$('pl'+p);
- el.innerHTML='<h2><span>Jugador '+(p+1)+'</span><span class="hrow"><button type="button" class="ghost" id="rnd'+p+'">Aleatorio</button><span class="seg" id="seg'+p+'"></span></span></h2><div class="team" id="team'+p+'" hidden></div><div class="grid" id="grid'+p+'"></div><div class="secbox" id="secbox'+p+'" hidden><b>Personajes ocultos</b><div class="grid secgrid" id="sec'+p+'"></div></div><div class="skins" id="skin'+p+'"></div><div class="info" id="info'+p+'"></div><div class="amu"><label for="amu'+p+'">Amuleto</label><select id="amu'+p+'">'+Object.keys(AMU).map(k=>'<option value="'+k+'">'+AMU[k][0]+'</option>').join('')+'</select><span id="amud'+p+'">'+AMU.none[1]+'</span></div><div class="amu"><label for="kofx'+p+'">Efecto de KO</label><select id="kofx'+p+'">'+Object.keys(KOFX).map(k=>'<option value="'+k+'">'+KOFX[k]+'</option>').join('')+'</select><span>Lo que se ve cuando tú sacas a un rival.</span></div>';
+ el.innerHTML='<h2><span class="selection-name" id="plName'+p+'">Jugador '+(p+1)+'</span><span class="hrow"><button type="button" class="ghost" id="rnd'+p+'">Aleatorio</button><span class="seg" id="seg'+p+'"></span></span></h2><div class="team" id="team'+p+'" hidden></div><div class="grid" id="grid'+p+'"></div><div class="secbox" id="secbox'+p+'" hidden><b>Personajes ocultos</b><div class="grid secgrid" id="sec'+p+'"></div></div><div class="skins" id="skin'+p+'"></div><div class="info" id="info'+p+'"></div><div class="amu"><label for="amu'+p+'">Amuleto</label><select id="amu'+p+'">'+Object.keys(AMU).map(k=>'<option value="'+k+'">'+AMU[k][0]+'</option>').join('')+'</select><span id="amud'+p+'">'+AMU.none[1]+'</span></div><div class="amu"><label for="kofx'+p+'">Efecto de KO</label><select id="kofx'+p+'">'+Object.keys(KOFX).map(k=>'<option value="'+k+'">'+KOFX[k]+'</option>').join('')+'</select><span>Lo que se ve cuando tú sacas a un rival.</span></div>';
  $('kofx'+p).onchange=e=>{koSel[p]=e.target.value;};
  $('amu'+p).onchange=e=>{amuSel[p]=e.target.value;$('amud'+p).textContent=AMU[amuSel[p]][1];};
  $('team'+p).onclick=e=>{const b=e.target.closest('.slot');if(b){slot[p]=+b.dataset.i;Object.assign(sel[p],team[p][slot[p]]);refresh(p,true);}};
@@ -1186,11 +1202,13 @@ function readInput(p){
  return i;}
 
 /* ===================== estado ===================== */
-const cv=$('cv'),ctx=cv.getContext('2d',{alpha:false,desynchronized:true}),W=960,H=540;
+const cv=$('cv'),ctx=cv.getContext('2d',{alpha:false}),W=960,H=540;
 const MAX_SC=Math.min(1.5,Math.max(1.25,window.devicePixelRatio||1));
 let SC=MAX_SC,Q=1,VIG=null,fpsAvg=.016,lastAdj=0;
 function setRes(){cv.width=Math.round(W*SC);cv.height=Math.round(H*SC);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';Q=SC>=1.5?2:SC>=1?1:0;}
 setRes();
+cv.addEventListener('contextlost',e=>e.preventDefault());
+cv.addEventListener('contextrestored',()=>{VIG=null;setRes();});
 let koFx=[],glass=[],vb=null,TR=null,items=[],itemT=0,rush=null,surv=null,hiScore=0,ultFx=null,state='menu',fighters=[],projs=[],parts=[],rings=[],texts=[],shake=0,hitstop=0,count=0,winner=null,paused=false,last=0,startLives=3,stageIdx=0,flash=0,slowmo=0,tt=0;
 let onlineRemoteInput=null,onlineRemoteInputAt=0,onlineRemoteEdges={},onlineMenuExit=false,onlineSnapshotAt=0;
 function displayPlayerIndex(p){return window.onlineBattle?.getState().role==='guest'&&p<2?1-p:p;}
@@ -2586,7 +2604,12 @@ requestAnimationFrame(frame);
   const authForm = document.querySelector('#authForm')
   const authEmail = document.querySelector('#authEmail')
   const authPassword = document.querySelector('#authPassword')
+  const authNickname = document.querySelector('#authNickname')
   const authMessage = document.querySelector('#authMessage')
+  const nicknameScreen = document.querySelector('#nicknameScreen')
+  const nicknameForm = document.querySelector('#nicknameForm')
+  const nicknameInput = document.querySelector('#nicknameInput')
+  const nicknameMessage = document.querySelector('#nicknameMessage')
   const rewardNote = document.querySelector('#rewardNote')
   const gemCount = document.querySelector('#gemCount')
   const collectionGrid = document.querySelector('#collectionGrid')
@@ -2602,6 +2625,10 @@ requestAnimationFrame(frame);
   let currentUserIsAdmin = false
   let progress = { gems: 0, unlocked_characters: ['fox', 'otter'], completed_matches: 0, gem_potions: 0 }
   let onlineChannel = null
+  let matchmakingChannel = null
+  let matchmakingTicket = null
+  let matchmakingStarted = false
+  let matchmakingStarting = false
   let onlineRole = null
   let onlineCode = ''
   let onlineGuestId = null
@@ -2609,14 +2636,55 @@ requestAnimationFrame(frame);
   let onlineReady = false
   let onlineGuestReady = false
   let onlineSelections = { host: { c: 0, s: 0 }, guest: { c: 1, s: 0 } }
+  let onlineNames = { host: '', guest: '' }
+  let onlineJoinNoticeSent = false
   let onlineSnapshotTimer = 0
   let onlineInputTimer = 0
   let onlinePendingInput = null
+  let resolveNicknamePrompt = null
 
   const setAuthMessage = (message, error = false) => {
     authMessage.textContent = message
     authMessage.classList.toggle('error', error)
   }
+
+  const cleanNickname = (value) => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : ''
+  const validNickname = (value) => typeof value === 'string' && value.length >= 2 && value.length <= 20
+  const requestNickname = (initialValue = '') => new Promise((resolve) => {
+    resolveNicknamePrompt = resolve
+    nicknameInput.value = cleanNickname(initialValue).slice(0, 20)
+    nicknameMessage.textContent = ''
+    nicknameMessage.classList.remove('error')
+    nicknameScreen.hidden = false
+    requestAnimationFrame(() => nicknameInput.focus())
+  })
+
+  nicknameForm.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const nickname = cleanNickname(nicknameInput.value)
+    if (!validNickname(nickname)) {
+      nicknameMessage.textContent = 'El nickname debe tener entre 2 y 20 caracteres.'
+      nicknameMessage.classList.add('error')
+      return
+    }
+    const submit = nicknameForm.querySelector('button[type="submit"]')
+    submit.disabled = true
+    nicknameMessage.textContent = 'Guardando nickname...'
+    nicknameMessage.classList.remove('error')
+    try {
+      const { error } = await supabase.auth.updateUser({ data: { nickname } })
+      if (error) throw error
+      nicknameScreen.hidden = true
+      const resolve = resolveNicknamePrompt
+      resolveNicknamePrompt = null
+      resolve?.(nickname)
+    } catch (error) {
+      nicknameMessage.textContent = 'No se pudo guardar el nickname: ' + error.message
+      nicknameMessage.classList.add('error')
+    } finally {
+      submit.disabled = false
+    }
+  })
 
   const setRewardNote = (message, error = false) => {
     rewardNote.textContent = message
@@ -2626,6 +2694,7 @@ requestAnimationFrame(frame);
   const updateOnlineStartButton = () => {
     const canStart = onlineRole === 'host' && Boolean(onlineGuestId) && onlineGuestReady
     document.querySelector('#onlineStart').disabled = Boolean(websiteBlockStatus?.combat_blocked) || !canStart
+    document.querySelector('#onlineMatchmake').disabled = Boolean(websiteBlockStatus?.combat_blocked)
   }
 
   const renderCombatBlockStatus = (status) => {
@@ -2746,9 +2815,28 @@ requestAnimationFrame(frame);
     if (adminAbuseChannel) await supabase.removeChannel(adminAbuseChannel)
     if (gameBanChannel) await supabase.removeChannel(gameBanChannel)
     if (onlineChannel) await supabase.removeChannel(onlineChannel)
+    if (matchmakingChannel) await supabase.removeChannel(matchmakingChannel)
     adminAbuseChannel = null
     gameBanChannel = null
     onlineChannel = null
+    matchmakingChannel = null
+    onlineRole = null
+    onlineCode = ''
+    onlineGuestId = null
+    onlineHostId = null
+    onlineGuestReady = false
+    onlineReady = false
+    onlineNames = { host: '', guest: '' }
+    matchmakingTicket = null
+    matchmakingStarted = false
+    matchmakingStarting = false
+    document.body.classList.remove('online-game')
+    document.querySelector('#onlineReady').hidden = true
+    document.querySelector('#onlineStart').hidden = true
+    document.querySelector('#onlineLeave').hidden = true
+    updateOnlinePlayerNames()
+    document.querySelector('#onlineMatchmake').textContent = 'Combate en línea'
+    updateOnlineStartButton()
   }
 
   const onlineStatus = document.querySelector('#onlineStatus')
@@ -2775,9 +2863,18 @@ requestAnimationFrame(frame);
     }
   }
 
-  const onlineName = () => window.currentLogin?.email
-    ? window.currentLogin.email.split('@')[0]
-    : 'Invitado'
+  const onlineName = () => cleanNickname(window.currentLogin?.nickname) || 'Invitado'
+
+  const updateOnlinePlayerNames = () => {
+    const labels = [
+      onlineRole ? onlineNames.host || 'Jugador 1' : 'Jugador 1',
+      onlineRole ? onlineNames.guest || 'Jugador 2' : 'Jugador 2'
+    ]
+    labels.forEach((name, index) => {
+      const label = document.querySelector(`#plName${index}`)
+      if (label) label.textContent = name
+    })
+  }
 
   const roomCode = () => onlineCodeInput.value.trim().replace(/[^A-Za-z0-9]/g, '').toUpperCase()
 
@@ -2795,8 +2892,11 @@ requestAnimationFrame(frame);
     onlineInputTimer = 0
     onlineSnapshotTimer = 0
     onlineGuestId = null
+    onlineHostId = null
     onlineGuestReady = false
     onlineReady = false
+    onlineJoinNoticeSent = false
+    onlineNames = { host: '', guest: '' }
     document.body.classList.remove('online-game')
     document.querySelector('#onlineReady').hidden = true
     document.querySelector('#onlineReady').disabled = false
@@ -2804,129 +2904,352 @@ requestAnimationFrame(frame);
     document.querySelector('#onlineStart').hidden = true
     updateOnlineStartButton()
     document.querySelector('#onlineLeave').hidden = true
+    updateOnlinePlayerNames()
     setOnlineStatus('Has salido de la sala.')
   }
 
-  const connectOnlineRoom = async (code, role) => {
+  const connectOnlineRoom = async (code, role, names = {}) => {
+    await stopMatchmaking()
     await leaveOnlineRoom()
     onlineCode = code
     onlineRole = role
+    onlineNames = {
+      host: cleanNickname(names.host) || (role === 'host' ? onlineName() : ''),
+      guest: cleanNickname(names.guest) || (role === 'guest' ? onlineName() : '')
+    }
+    onlineSelections = {
+      host: { c: sel[0].c, s: sel[0].s },
+      guest: { c: sel[1].c, s: sel[1].s }
+    }
     onlineCodeInput.value = code
     setOnlineStatus(role === 'host' ? `Creando sala ${code}...` : `Conectando con la sala ${code}...`)
     onlineHostId = role === 'host' ? window.currentLogin?.id : null
+    onlineJoinNoticeSent = false
+    updateOnlinePlayerNames()
+    const presenceKey = `${window.currentLogin?.id || 'guest'}-${randomToken()}`
     onlineChannel = supabase.channel(`smash-room-${code}`, {
-      config: { broadcast: { self: false }, presence: { key: window.currentLogin?.id || 'guest' } }
+      config: { broadcast: { self: false }, presence: { key: presenceKey } }
     })
-    onlineChannel
-      .on('broadcast', { event: 'chat' }, ({ payload }) => appendOnlineChat(payload.name, payload.text))
-      .on('broadcast', { event: 'selection' }, ({ payload }) => {
-        if (payload.role === 'guest') {
-          onlineSelections.guest = payload.selection
-          if (onlineRole === 'host') {
-            sel[1] = payload.selection
-            refresh(1, true, false)
+    const channel = onlineChannel
+    const connectionReady = new Promise((resolve, reject) => {
+      channel
+        .on('presence', { event: 'sync' }, () => syncRoomPresence())
+        .on('broadcast', { event: 'chat' }, ({ payload }) => appendOnlineChat(payload.name, payload.text))
+        .on('broadcast', { event: 'selection' }, ({ payload }) => {
+          if (payload.role === 'guest') {
+            onlineSelections.guest = payload.selection
+            if (onlineRole === 'host') {
+              sel[1] = payload.selection
+              refresh(1, true, false)
+            }
           }
-        }
-        if (payload.role === 'host') {
-          onlineSelections.host = payload.selection
-          if (onlineRole === 'guest') {
-            sel[0] = payload.selection
+          if (payload.role === 'host') {
+            onlineSelections.host = payload.selection
+            if (onlineRole === 'guest') {
+              sel[0] = payload.selection
+              refresh(0, true, false)
+            }
+          }
+        })
+        .on('broadcast', { event: 'room' }, ({ payload }) => {
+          if (onlineRole !== 'guest') return
+          if (payload.hostName) onlineNames.host = cleanNickname(payload.hostName)
+          if (payload.guestName) onlineNames.guest = cleanNickname(payload.guestName)
+          if (payload.hostId) onlineHostId = payload.hostId
+          if (payload.hostSelection) {
+            onlineSelections.host = payload.hostSelection
+            sel[0] = payload.hostSelection
             refresh(0, true, false)
           }
-        }
-      })
-      .on('broadcast', { event: 'room' }, ({ payload }) => {
-        if (onlineRole !== 'guest') return
-        if (payload.hostSelection) {
-          onlineSelections.host = payload.hostSelection
-          sel[0] = payload.hostSelection
-          refresh(0, true, false)
-        }
-        if (payload.guestSelection) {
-          onlineSelections.guest = payload.guestSelection
-          sel[1] = payload.guestSelection
-          refresh(1, true, false)
-        }
-      })
-      .on('broadcast', { event: 'joined' }, ({ payload }) => {
-        if (onlineRole === 'host') {
-          onlineGuestId = payload.userId
-          onlineChannel.send({
-            type: 'broadcast',
-            event: 'room',
-            payload: {
-              hostId: onlineHostId,
-              guestId: onlineGuestId,
-              hostSelection: onlineSelections.host,
-              guestSelection: onlineSelections.guest
+          if (payload.guestSelection) {
+            onlineSelections.guest = payload.guestSelection
+            sel[1] = payload.guestSelection
+            refresh(1, true, false)
+          }
+          document.querySelector('#onlineReady').hidden = false
+          updateOnlinePlayerNames()
+          setOnlineStatus(`Rival conectado: ${onlineNames.host}. Elige tu criatura y pulsa listo.`)
+        })
+        .on('broadcast', { event: 'joined' }, ({ payload }) => {
+          if (onlineRole === 'host') registerOnlineGuest(payload)
+        })
+        .on('broadcast', { event: 'ready' }, ({ payload }) => {
+          if (onlineRole === 'host' && payload.ready) {
+            onlineGuestReady = true
+            updateOnlineStartButton()
+            setOnlineStatus('Ambos jugadores están listos.')
+          }
+        })
+        .on('broadcast', { event: 'start' }, ({ payload }) => {
+          if (onlineRole === 'guest') {
+            if (window.combatBlocked) {
+              setOnlineStatus('El combate está bloqueado por administración.', true)
+              return
             }
-          })
-          document.querySelector('#onlineReady').hidden = true
-          document.querySelector('#onlineStart').hidden = false
-          updateOnlineStartButton()
-          setOnlineStatus(`Rival conectado: ${payload.name}. Esperando que esté listo.`)
-        }
-      })
-      .on('broadcast', { event: 'ready' }, ({ payload }) => {
-        if (onlineRole === 'host' && payload.ready) {
-          onlineGuestReady = true
-          updateOnlineStartButton()
-          setOnlineStatus('Ambos jugadores están listos.')
-        }
-      })
-      .on('broadcast', { event: 'start' }, ({ payload }) => {
-        if (onlineRole === 'guest') {
-          if (window.combatBlocked) {
-            setOnlineStatus('El combate está bloqueado por administración.', true)
-            return
-          }
-          window.beginOnlineBattle({
-            role: 'guest',
-            hostSelection: payload.hostSelection,
-            guestSelection: payload.guestSelection,
-            lives: payload.lives,
-            stage: payload.stage
-          })
-        }
-      })
-      .on('broadcast', { event: 'input' }, ({ payload }) => {
-        if (onlineRole === 'host') window.receiveOnlineInput?.(payload.input)
-      })
-      .on('broadcast', { event: 'state' }, ({ payload }) => {
-        if (onlineRole === 'guest') window.applyOnlineSnapshot?.(payload)
-      })
-      .on('broadcast', { event: 'leave' }, ({ payload }) => {
-        if (onlineRole === 'host') {
-          onlineGuestId = null
-          onlineGuestReady = false
-          updateOnlineStartButton()
-          setOnlineStatus(`${payload.user} salió de la sala.`)
-        } else {
-          setOnlineStatus('El anfitrión salió de la sala.')
-        }
-      })
-      .subscribe(async (status) => {
-        if (status === 'SUBSCRIBED') {
-          document.querySelector('#onlineLeave').hidden = false
-          if (role === 'guest') {
-            await onlineChannel.send({
-              type: 'broadcast',
-              event: 'joined',
-              payload: { userId: window.currentLogin?.id, name: onlineName() }
+            window.beginOnlineBattle({
+              role: 'guest',
+              hostSelection: payload.hostSelection,
+              guestSelection: payload.guestSelection,
+              lives: payload.lives,
+              stage: payload.stage
             })
-            window.onlineBattle?.updateSelection('guest', sel[1])
-            document.querySelector('#onlineReady').hidden = false
-            setOnlineStatus(`Unido a la sala ${code}. Elige tu criatura y pulsa listo.`)
-          } else {
-            window.onlineBattle?.updateSelection('host', sel[0])
-            setOnlineStatus(`Sala ${code} creada. Comparte este código con tu rival.`)
           }
-        }
-        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          setOnlineStatus(`No se pudo conectar con Realtime (${status}) para la sala ${code}.`, true)
-        }
-      })
+        })
+        .on('broadcast', { event: 'input' }, ({ payload }) => {
+          if (onlineRole === 'host') window.receiveOnlineInput?.(payload.input)
+        })
+        .on('broadcast', { event: 'state' }, ({ payload }) => {
+          if (onlineRole === 'guest') window.applyOnlineSnapshot?.(payload)
+        })
+        .on('broadcast', { event: 'leave' }, ({ payload }) => {
+          if (onlineRole === 'host') {
+            onlineGuestId = null
+            onlineGuestReady = false
+            onlineNames.guest = ''
+            updateOnlinePlayerNames()
+            updateOnlineStartButton()
+            setOnlineStatus(`${payload.user} salió de la sala.`)
+          } else {
+            setOnlineStatus('El anfitrión salió de la sala.')
+          }
+        })
+        .subscribe(async (status) => {
+          if (status === 'SUBSCRIBED') {
+            try {
+              document.querySelector('#onlineLeave').hidden = false
+              const presenceStatus = await channel.track(roomPresencePayload())
+              if (presenceStatus !== 'ok') throw new Error(`Presence devolvió el estado ${presenceStatus}.`)
+              if (role === 'guest') {
+                window.onlineBattle?.updateSelection('guest', sel[1])
+                setOnlineStatus(`Conectado a ${onlineNames.host || 'la sala'}. Esperando al anfitrión.`)
+              } else {
+                window.onlineBattle?.updateSelection('host', sel[0])
+                setOnlineStatus(`Sala ${code} creada. Comparte este código con tu rival.`)
+              }
+              syncRoomPresence()
+              resolve()
+            } catch (error) {
+              reject(error)
+            }
+          }
+          if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            const error = new Error(`No se pudo conectar con Realtime (${status}) para la sala ${code}.`)
+            setOnlineStatus(error.message, true)
+            reject(error)
+          }
+        })
+    })
+    try {
+      await connectionReady
+    } catch (error) {
+      if (onlineChannel === channel) {
+        onlineChannel = null
+        onlineRole = null
+        await supabase.removeChannel(channel)
+        document.querySelector('#onlineLeave').hidden = true
+        updateOnlinePlayerNames()
+      }
+      throw error
+    }
   }
+
+  const roomPresencePayload = () => ({
+    userId: window.currentLogin?.id,
+    nickname: onlineName(),
+    role: onlineRole,
+    selection: onlineRole === 'host' ? onlineSelections.host : onlineSelections.guest,
+    ready: onlineRole === 'guest' && onlineReady
+  })
+
+  const publishOnlineRoomState = () => {
+    if (!onlineChannel || onlineRole !== 'host') return
+    onlineChannel.send({
+      type: 'broadcast',
+      event: 'room',
+      payload: {
+        hostId: onlineHostId,
+        guestId: onlineGuestId,
+        hostName: onlineNames.host,
+        guestName: onlineNames.guest,
+        hostSelection: onlineSelections.host,
+        guestSelection: onlineSelections.guest
+      }
+    })
+  }
+
+  const registerOnlineGuest = (player) => {
+    if (onlineRole !== 'host' || !player?.userId || player.userId === window.currentLogin?.id) return
+    const firstJoin = onlineGuestId !== player.userId
+    onlineGuestId = player.userId
+    onlineNames.guest = cleanNickname(player.nickname || player.name) || 'Rival'
+    if (player.selection) {
+      onlineSelections.guest = player.selection
+      sel[1] = player.selection
+      refresh(1, true, false)
+    }
+    onlineGuestReady = Boolean(player.ready)
+    document.querySelector('#onlineReady').hidden = true
+    document.querySelector('#onlineStart').hidden = false
+    updateOnlinePlayerNames()
+    updateOnlineStartButton()
+    publishOnlineRoomState()
+    if (firstJoin) setOnlineStatus(`Rival conectado: ${onlineNames.guest}. Esperando que esté listo.`)
+    else if (onlineGuestReady) setOnlineStatus('Ambos jugadores están listos.')
+  }
+
+  const syncRoomPresence = () => {
+    if (!onlineChannel || !onlineRole) return
+    const members = Object.values(onlineChannel.presenceState()).flat()
+    const opponent = members.find((member) => member.userId && member.userId !== window.currentLogin?.id)
+    if (!opponent) return
+    if (onlineRole === 'host') {
+      registerOnlineGuest(opponent)
+      return
+    }
+    onlineHostId = opponent.userId
+    onlineNames.host = cleanNickname(opponent.nickname) || 'Rival'
+    if (opponent.selection) {
+      onlineSelections.host = opponent.selection
+      sel[0] = opponent.selection
+      refresh(0, true, false)
+    }
+    document.querySelector('#onlineReady').hidden = false
+    updateOnlinePlayerNames()
+    if (!onlineJoinNoticeSent) {
+      onlineJoinNoticeSent = true
+      onlineChannel.send({
+        type: 'broadcast',
+        event: 'joined',
+        payload: { userId: window.currentLogin?.id, nickname: onlineName(), selection: sel[1], ready: onlineReady }
+      })
+    }
+  }
+
+  const randomToken = () => Array.from(
+    crypto.getRandomValues(new Uint8Array(8)),
+    (byte) => byte.toString(16).padStart(2, '0')
+  ).join('')
+
+  const stopMatchmaking = async () => {
+    const channel = matchmakingChannel
+    matchmakingChannel = null
+    matchmakingTicket = null
+    matchmakingStarted = false
+    document.querySelector('#onlineMatchmake').textContent = 'Combate en línea'
+    if (channel) await supabase.removeChannel(channel)
+  }
+
+  const attemptMatchmaking = async (channel) => {
+    if (channel !== matchmakingChannel || matchmakingStarted || !matchmakingTicket) return
+    const contenders = Object.values(channel.presenceState()).flat()
+      .filter((entry) => entry?.ticketId && entry.userId && Number.isFinite(entry.joinedAt))
+    const uniquePlayers = new Map()
+    for (const entry of contenders) {
+      const current = uniquePlayers.get(entry.userId)
+      if (!current || entry.joinedAt < current.joinedAt ||
+        (entry.joinedAt === current.joinedAt && entry.ticketId.localeCompare(current.ticketId) < 0)) {
+        uniquePlayers.set(entry.userId, entry)
+      }
+    }
+    const players = [...uniquePlayers.values()].sort((a, b) =>
+      a.joinedAt - b.joinedAt || a.ticketId.localeCompare(b.ticketId)
+    )
+    const ownIndex = players.findIndex((entry) => entry.ticketId === matchmakingTicket.ticketId)
+    if (ownIndex < 0) {
+      if (!contenders.some((entry) => entry.ticketId === matchmakingTicket.ticketId)) return
+      await stopMatchmaking()
+      setOnlineStatus('Tu cuenta ya está buscando rival en otra pestaña.')
+      return
+    }
+    const partnerIndex = ownIndex % 2 === 0 ? ownIndex + 1 : ownIndex - 1
+    const opponent = players[partnerIndex]
+    if (!opponent) {
+      setOnlineStatus(`Buscando rival... (${players.length} jugador${players.length === 1 ? '' : 'es'} en cola)`)
+      return
+    }
+
+    matchmakingStarted = true
+    const host = ownIndex % 2 === 0 ? matchmakingTicket : opponent
+    const guest = ownIndex % 2 === 0 ? opponent : matchmakingTicket
+    const code = `MM${host.ticketId}${guest.ticketId}`.toUpperCase()
+    const role = ownIndex % 2 === 0 ? 'host' : 'guest'
+    const names = { host: cleanNickname(host.nickname), guest: cleanNickname(guest.nickname) }
+    document.querySelector('#onlineMatchmake').textContent = 'Conectando...'
+    setOnlineStatus(`Rival encontrado: ${names[role === 'host' ? 'guest' : 'host']}. Conectando...`)
+    try {
+      await stopMatchmaking()
+      await connectOnlineRoom(code, role, names)
+    } catch (error) {
+      setOnlineStatus(`No se pudo completar el emparejamiento: ${error.message}`, true)
+      console.error('No se pudo completar el emparejamiento online:', error.message)
+    }
+  }
+
+  const startMatchmaking = async () => {
+    if (matchmakingStarting || matchmakingChannel) return
+    if (window.combatBlocked) {
+      setOnlineStatus('El combate está bloqueado por administración.', true)
+      return
+    }
+    if (!window.currentLogin?.id || !window.currentLogin?.nickname) {
+      setOnlineStatus('Inicia sesión y elige un nickname para buscar rival.', true)
+      return
+    }
+    matchmakingStarting = true
+    try {
+      await leaveOnlineRoom()
+      const ticket = {
+        ticketId: randomToken(),
+        userId: window.currentLogin.id,
+        nickname: onlineName(),
+        joinedAt: Date.now()
+      }
+      const channel = supabase.channel('smash-global-matchmaking', {
+        config: { broadcast: { self: false }, presence: { key: ticket.ticketId } }
+      })
+      matchmakingTicket = ticket
+      matchmakingChannel = channel
+      document.querySelector('#onlineMatchmake').textContent = 'Cancelar búsqueda'
+      setOnlineStatus('Conectando con el matchmaking...')
+      channel
+        .on('presence', { event: 'sync' }, () => { void attemptMatchmaking(channel) })
+        .subscribe(async (status) => {
+          if (matchmakingChannel !== channel) return
+          if (status === 'SUBSCRIBED') {
+            try {
+              const presenceStatus = await channel.track(ticket)
+              if (presenceStatus !== 'ok') throw new Error(`Presence devolvió el estado ${presenceStatus}.`)
+              setOnlineStatus('Buscando rival...')
+              await attemptMatchmaking(channel)
+            } catch (error) {
+              await stopMatchmaking()
+              setOnlineStatus(`No se pudo iniciar el matchmaking: ${error.message}`, true)
+              console.error('No se pudo iniciar el matchmaking:', error.message)
+            }
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            await stopMatchmaking()
+            setOnlineStatus(`No se pudo conectar al matchmaking (${status}). Revisa Supabase Realtime.`, true)
+          }
+        })
+    } finally {
+      matchmakingStarting = false
+    }
+  }
+
+  document.querySelector('#onlineMatchmake').addEventListener('click', async () => {
+    if (matchmakingChannel) {
+      await stopMatchmaking()
+      setOnlineStatus('Búsqueda cancelada.')
+      return
+    }
+    try {
+      await startMatchmaking()
+    } catch (error) {
+      await stopMatchmaking()
+      setOnlineStatus(`No se pudo buscar rival: ${error.message}`, true)
+      console.error('No se pudo iniciar el matchmaking:', error.message)
+    }
+  })
 
   const sendOnlineChat = async (input) => {
     const text = input.value.trim()
@@ -2952,7 +3275,12 @@ requestAnimationFrame(frame);
       setOnlineStatus('Introduce un código válido de al menos 4 caracteres.', true)
       return
     }
-    await connectOnlineRoom(code, 'guest')
+    try {
+      await connectOnlineRoom(code, 'guest')
+    } catch (error) {
+      setOnlineStatus(`No se pudo unir a la sala ${code}: ${error.message}`, true)
+      console.error('No se pudo unir a la sala online:', error.message)
+    }
   })
 
   document.querySelector('#onlineLeave').addEventListener('click', leaveOnlineRoom)
@@ -2962,7 +3290,16 @@ requestAnimationFrame(frame);
     const button = document.querySelector('#onlineReady')
     button.disabled = true
     button.textContent = 'Listo'
-    await onlineChannel?.send({ type: 'broadcast', event: 'ready', payload: { ready: true } })
+    try {
+      const presenceStatus = await onlineChannel?.track(roomPresencePayload())
+      if (presenceStatus !== 'ok') throw new Error(`Presence devolvió el estado ${presenceStatus}.`)
+      await onlineChannel?.send({ type: 'broadcast', event: 'ready', payload: { ready: true } })
+    } catch (error) {
+      onlineReady = false
+      button.disabled = false
+      button.textContent = 'Estoy listo'
+      setOnlineStatus(`No se pudo actualizar tu estado de listo: ${error.message}`, true)
+    }
   })
 
   document.querySelector('#onlineStart').addEventListener('click', () => {
@@ -2994,6 +3331,11 @@ requestAnimationFrame(frame);
       if (!onlineChannel) return
       if (role === 'host') onlineSelections.host = selection
       if (role === 'guest') onlineSelections.guest = selection
+      void onlineChannel.track(roomPresencePayload()).then((status) => {
+        if (status !== 'ok') throw new Error(`Presence devolvió el estado ${status}.`)
+      }).catch((error) => {
+        setOnlineStatus(`No se pudo sincronizar la selección: ${error.message}`, true)
+      })
       onlineChannel.send({ type: 'broadcast', event: 'selection', payload: { role, selection } })
     },
     sendInput: (input) => {
@@ -3175,9 +3517,17 @@ requestAnimationFrame(frame);
       return false
     }
     const isGuest = Boolean(user?.is_anonymous)
-    window.currentLogin = { id: user.id, tipo: isGuest ? 'invitado' : 'cuenta', email: user?.email || '' }
-    document.querySelector('#profileEmail').textContent = user?.email || 'Invitado'
-    document.querySelector('#profileKind').textContent = isGuest ? 'Cuenta de invitado sincronizada' : 'Cuenta sincronizada'
+    let nickname = cleanNickname(user?.user_metadata?.nickname)
+    if (!validNickname(nickname)) nickname = await requestNickname(authNickname.value)
+    window.currentLogin = {
+      id: user.id,
+      tipo: isGuest ? 'invitado' : 'cuenta',
+      email: user?.email || '',
+      nickname
+    }
+    document.querySelector('#profileEmail').textContent = nickname
+    document.querySelector('#profileKind').textContent = user?.email || (isGuest ? 'Cuenta de invitado sincronizada' : 'Cuenta sincronizada')
+    updateOnlinePlayerNames()
     document.querySelector('#adminPanel').hidden = true
     authScreen.hidden = true
     app.hidden = false
@@ -3968,13 +4318,19 @@ requestAnimationFrame(frame);
       setAuthMessage('Escribe correo y contraseña para crear una cuenta.', true)
       return
     }
+    const nickname = cleanNickname(authNickname.value)
+    if (!validNickname(nickname)) {
+      setAuthMessage('El usuario debe tener entre 2 y 20 caracteres.', true)
+      authNickname.focus()
+      return
+    }
     setAuthMessage('Creando cuenta...')
     try {
       const captchaToken = await getCaptchaToken()
       const { data, error } = await supabase.auth.signUp({
         email: authEmail.value.trim(),
         password: authPassword.value,
-        options: { captchaToken }
+        options: { captchaToken, data: { nickname } }
       })
       if (error) throw error
       if (data.session) {
