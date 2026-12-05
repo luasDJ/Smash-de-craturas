@@ -1370,6 +1370,15 @@ window.applyOnlineSnapshot=snapshot=>{
 };
 
 window.combatBlocked=true;
+window.onlineSelection={
+ get:p=>(p===0||p===1)?{...sel[p]}:null,
+ set:(p,selection)=>{
+  if(p!==0&&p!==1)return null;
+  const c=Number(selection?.c),s=Number(selection?.s);
+  if(!Number.isInteger(c)||!D[c]||!Number.isInteger(s)||!D[c].skins[s])return null;
+  sel[p]={c,s};refresh(p,true,false);return{...sel[p]};
+ }
+};
 window.beginOnlineBattle=config=>{
  if(window.combatBlocked)return;
  onlineMenuExit=false;
@@ -2876,6 +2885,16 @@ requestAnimationFrame(frame);
     })
   }
 
+  const applyOnlineSelection = (player, selection) => {
+    const updated = window.onlineSelection?.set(player, selection)
+    if (!updated) {
+      setOnlineStatus('No se pudo sincronizar la selección recibida.', true)
+      console.error('Se recibió una selección online no válida.')
+      return null
+    }
+    return updated
+  }
+
   const roomCode = () => onlineCodeInput.value.trim().replace(/[^A-Za-z0-9]/g, '').toUpperCase()
 
   const leaveOnlineRoom = async () => {
@@ -2918,8 +2937,8 @@ requestAnimationFrame(frame);
       guest: cleanNickname(names.guest) || (role === 'guest' ? onlineName() : '')
     }
     onlineSelections = {
-      host: { c: sel[0].c, s: sel[0].s },
-      guest: { c: sel[1].c, s: sel[1].s }
+      host: window.onlineSelection.get(0),
+      guest: window.onlineSelection.get(1)
     }
     onlineCodeInput.value = code
     setOnlineStatus(role === 'host' ? `Creando sala ${code}...` : `Conectando con la sala ${code}...`)
@@ -2937,18 +2956,14 @@ requestAnimationFrame(frame);
         .on('broadcast', { event: 'chat' }, ({ payload }) => appendOnlineChat(payload.name, payload.text))
         .on('broadcast', { event: 'selection' }, ({ payload }) => {
           if (payload.role === 'guest') {
-            onlineSelections.guest = payload.selection
-            if (onlineRole === 'host') {
-              sel[1] = payload.selection
-              refresh(1, true, false)
-            }
+            const selection = applyOnlineSelection(1, payload.selection)
+            if (!selection) return
+            onlineSelections.guest = selection
           }
           if (payload.role === 'host') {
-            onlineSelections.host = payload.selection
-            if (onlineRole === 'guest') {
-              sel[0] = payload.selection
-              refresh(0, true, false)
-            }
+            const selection = applyOnlineSelection(0, payload.selection)
+            if (!selection) return
+            onlineSelections.host = selection
           }
         })
         .on('broadcast', { event: 'room' }, ({ payload }) => {
@@ -2957,14 +2972,12 @@ requestAnimationFrame(frame);
           if (payload.guestName) onlineNames.guest = cleanNickname(payload.guestName)
           if (payload.hostId) onlineHostId = payload.hostId
           if (payload.hostSelection) {
-            onlineSelections.host = payload.hostSelection
-            sel[0] = payload.hostSelection
-            refresh(0, true, false)
+            onlineSelections.host = applyOnlineSelection(0, payload.hostSelection)
+            if (!onlineSelections.host) return
           }
           if (payload.guestSelection) {
-            onlineSelections.guest = payload.guestSelection
-            sel[1] = payload.guestSelection
-            refresh(1, true, false)
+            onlineSelections.guest = applyOnlineSelection(1, payload.guestSelection)
+            if (!onlineSelections.guest) return
           }
           document.querySelector('#onlineReady').hidden = false
           updateOnlinePlayerNames()
@@ -3020,10 +3033,10 @@ requestAnimationFrame(frame);
               const presenceStatus = await channel.track(roomPresencePayload())
               if (presenceStatus !== 'ok') throw new Error(`Presence devolvió el estado ${presenceStatus}.`)
               if (role === 'guest') {
-                window.onlineBattle?.updateSelection('guest', sel[1])
+                window.onlineBattle?.updateSelection('guest', window.onlineSelection.get(1))
                 setOnlineStatus(`Conectado a ${onlineNames.host || 'la sala'}. Esperando al anfitrión.`)
               } else {
-                window.onlineBattle?.updateSelection('host', sel[0])
+                window.onlineBattle?.updateSelection('host', window.onlineSelection.get(0))
                 setOnlineStatus(`Sala ${code} creada. Comparte este código con tu rival.`)
               }
               syncRoomPresence()
@@ -3083,9 +3096,8 @@ requestAnimationFrame(frame);
     onlineGuestId = player.userId
     onlineNames.guest = cleanNickname(player.nickname || player.name) || 'Rival'
     if (player.selection) {
-      onlineSelections.guest = player.selection
-      sel[1] = player.selection
-      refresh(1, true, false)
+      onlineSelections.guest = applyOnlineSelection(1, player.selection)
+      if (!onlineSelections.guest) return
     }
     onlineGuestReady = Boolean(player.ready)
     document.querySelector('#onlineReady').hidden = true
@@ -3109,9 +3121,8 @@ requestAnimationFrame(frame);
     onlineHostId = opponent.userId
     onlineNames.host = cleanNickname(opponent.nickname) || 'Rival'
     if (opponent.selection) {
-      onlineSelections.host = opponent.selection
-      sel[0] = opponent.selection
-      refresh(0, true, false)
+      onlineSelections.host = applyOnlineSelection(0, opponent.selection)
+      if (!onlineSelections.host) return
     }
     document.querySelector('#onlineReady').hidden = false
     updateOnlinePlayerNames()
@@ -3120,7 +3131,7 @@ requestAnimationFrame(frame);
       onlineChannel.send({
         type: 'broadcast',
         event: 'joined',
-        payload: { userId: window.currentLogin?.id, nickname: onlineName(), selection: sel[1], ready: onlineReady }
+        payload: { userId: window.currentLogin?.id, nickname: onlineName(), selection: window.onlineSelection.get(1), ready: onlineReady }
       })
     }
   }
