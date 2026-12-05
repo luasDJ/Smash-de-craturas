@@ -295,13 +295,15 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
     </div>
     <div class="version-card" id="versionCard" hidden>
       <h2>Versión y novedades</h2>
-      <p class="version-number">Versión 1.0.0</p>
+      <p class="version-number">Versión 1.0.2</p>
       <ul>
         <li>Combates online con salas por código y búsqueda automática de rival.</li>
+        <li>El matchmaking espera a que se estabilice la cola y avisa si no conecta al rival.</li>
         <li>Modo competitivo con rangos, clasificación y chat durante la partida.</li>
         <li>Confirmación y reintentos al unirse a una sala para recuperarse de fallos temporales de conexión.</li>
         <li>45 criaturas, cuatro aspectos por criatura y modos Versus, Relevo, Supervivencia, Boss Rush, Vóley y Entrenamiento.</li>
         <li>Editor de escenarios, colección de personajes, recompensas y tienda.</li>
+        <li>Arreglod e Bugs y Database</li>
       </ul>
       <button type="button" class="ghost" id="versionBack">Volver</button>
     </div>
@@ -2694,6 +2696,7 @@ requestAnimationFrame(frame);
   let matchmakingStarting = false
   let matchmakingCompetitive = false
   let matchmakingConnectionTimer = null
+  let matchmakingAttemptTimer = null
   let onlineRole = null
   let onlineCode = ''
   let onlineCompetitive = false
@@ -2964,6 +2967,8 @@ requestAnimationFrame(frame);
     matchmakingCompetitive = false
     if (matchmakingConnectionTimer !== null) clearTimeout(matchmakingConnectionTimer)
     matchmakingConnectionTimer = null
+    if (matchmakingAttemptTimer !== null) clearTimeout(matchmakingAttemptTimer)
+    matchmakingAttemptTimer = null
     document.body.classList.remove('online-game')
     document.querySelector('#onlineReady').hidden = true
     document.querySelector('#onlineStart').hidden = true
@@ -3216,14 +3221,31 @@ requestAnimationFrame(frame);
                     onlineHostPresenceTimer = null
                     if (onlineChannel !== channel || onlineRole !== 'guest' || onlineHostId) return
                     void leaveOnlineRoom().then(() => {
-                      setOnlineStatus(`No se encontró una sala activa con el código ${code}. Comprueba el código y vuelve a intentarlo.`, true)
+                      setOnlineStatus(autoStart
+                        ? 'No se confirmó el rival para el combate automático. Vuelve a buscar rival.'
+                        : `No se encontró una sala activa con el código ${code}. Comprueba el código y vuelve a intentarlo.`, true)
+                    }).catch((error) => {
+                      setOnlineStatus(`No se pudo cerrar el intento de conexión: ${error.message}`, true)
+                      console.error('No se pudo cerrar el intento de conexión:', error.message)
                     })
                   }, 15000)
                 }
                 setOnlineStatus('Esperando confirmación del anfitrión...')
               } else {
                 window.onlineBattle?.updateSelection('host', window.onlineSelection.get(0))
-                setOnlineStatus(`Sala ${code} creada. Comparte este código con tu rival.`)
+                setOnlineStatus(autoStart ? 'Conectado al matchmaking. Esperando confirmación del rival...' : `Sala ${code} creada. Comparte este código con tu rival.`)
+                if (autoStart && !onlineGuestId) {
+                  onlineHostPresenceTimer = setTimeout(() => {
+                    onlineHostPresenceTimer = null
+                    if (onlineChannel !== channel || onlineRole !== 'host' || onlineGuestId) return
+                    void leaveOnlineRoom().then(() => {
+                      setOnlineStatus('No se confirmó el rival para el combate automático. Vuelve a buscar rival.', true)
+                    }).catch((error) => {
+                      setOnlineStatus(`No se pudo cerrar el intento de conexión: ${error.message}`, true)
+                      console.error('No se pudo cerrar el intento de conexión:', error.message)
+                    })
+                  }, 15000)
+                }
               }
               syncRoomPresence()
               if (role === 'host' && onlineAutoStart && onlineGuestId && onlineAutoStartTimer !== null) {
@@ -3356,6 +3378,8 @@ requestAnimationFrame(frame);
       if (onlineRole === 'host' && onlineGuestId) {
         if (onlineAutoStartTimer !== null) clearTimeout(onlineAutoStartTimer)
         onlineAutoStartTimer = null
+        if (onlineHostPresenceTimer !== null) clearTimeout(onlineHostPresenceTimer)
+        onlineHostPresenceTimer = null
         onlineGuestId = null
         onlineGuestReady = false
         onlineAutoStart = false
@@ -3379,6 +3403,8 @@ requestAnimationFrame(frame);
       return
     }
     if (onlineRole === 'host') {
+      if (onlineHostPresenceTimer !== null) clearTimeout(onlineHostPresenceTimer)
+      onlineHostPresenceTimer = null
       registerOnlineGuest(opponent)
       return
     }
@@ -3449,9 +3475,22 @@ requestAnimationFrame(frame);
     matchmakingTicket = null
     matchmakingStarted = false
     matchmakingCompetitive = false
+    if (matchmakingConnectionTimer !== null) clearTimeout(matchmakingConnectionTimer)
+    matchmakingConnectionTimer = null
+    if (matchmakingAttemptTimer !== null) clearTimeout(matchmakingAttemptTimer)
+    matchmakingAttemptTimer = null
     document.querySelector('#onlineMatchmake').textContent = 'Combate en línea'
     document.querySelector('#onlineCompetitive').textContent = 'Combate competitivo'
     if (channel) await supabase.removeChannel(channel)
+  }
+
+  const scheduleMatchmakingAttempt = (channel) => {
+    if (channel !== matchmakingChannel) return
+    if (matchmakingAttemptTimer !== null) clearTimeout(matchmakingAttemptTimer)
+    matchmakingAttemptTimer = setTimeout(() => {
+      matchmakingAttemptTimer = null
+      void attemptMatchmaking(channel)
+    }, 1000)
   }
 
   const attemptMatchmaking = async (channel) => {
@@ -3537,7 +3576,7 @@ requestAnimationFrame(frame);
         competitive ? 'Cancelar competitivo' : 'Cancelar búsqueda'
       setOnlineStatus(competitive ? 'Conectando con el matchmaking competitivo...' : 'Conectando con el matchmaking...')
       channel
-        .on('presence', { event: 'sync' }, () => { void attemptMatchmaking(channel) })
+        .on('presence', { event: 'sync' }, () => scheduleMatchmakingAttempt(channel))
         .subscribe(async (status) => {
           if (matchmakingChannel !== channel) return
           if (status === 'SUBSCRIBED') {
@@ -3547,7 +3586,7 @@ requestAnimationFrame(frame);
               const presenceStatus = await channel.track(ticket)
               if (presenceStatus !== 'ok') throw new Error(`Presence devolvió el estado ${presenceStatus}.`)
               setOnlineStatus(competitive ? 'Buscando rival competitivo...' : 'Buscando rival...')
-              await attemptMatchmaking(channel)
+              scheduleMatchmakingAttempt(channel)
             } catch (error) {
               await stopMatchmaking()
               setOnlineStatus(`No se pudo iniciar el matchmaking: ${error.message}`, true)
