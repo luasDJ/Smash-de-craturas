@@ -4775,7 +4775,7 @@ requestAnimationFrame(frame);
         options: {
           captchaToken,
           data: { nickname },
-          emailRedirectTo: `${window.location.origin}/confirmacion.html`
+          emailRedirectTo: new URL('confirmacion.html', window.location.href).href
         }
       })
       if (error) throw error
