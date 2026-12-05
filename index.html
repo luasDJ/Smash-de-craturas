@@ -222,11 +222,14 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
 .pre-menu-actions button{border:2px solid var(--line);border-radius:8px;padding:14px 20px;font:700 22px var(--display);cursor:pointer}
 .pre-menu-actions .play-button{background:var(--accent);border-color:var(--accent);color:#17120a}
 .pre-menu-actions .credits-button{background:var(--panel);color:var(--fg)}
-.credits-card{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:10px;padding:22px 28px;min-width:min(380px,80vw)}
-.credits-card[hidden]{display:none}
-.credits-card h2{font:700 26px var(--display);margin:0 0 12px;color:var(--accent)}
-.credits-card p{margin:7px 0;font-size:16px}
-.credits-card button{margin-top:12px}
+.credits-card,.version-card{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:10px;padding:22px 28px;min-width:min(380px,80vw)}
+.credits-card[hidden],.version-card[hidden]{display:none}
+.credits-card h2,.version-card h2{font:700 26px var(--display);margin:0 0 12px;color:var(--accent)}
+.credits-card p,.version-card p{margin:7px 0;font-size:16px}
+.credits-card button,.version-card button{margin-top:12px}
+.version-number{color:var(--accent);font-weight:700}
+.version-card ul{margin:12px 0;padding-left:22px;text-align:left;color:var(--mute)}
+.version-card li{margin:8px 0}
 #gameOverActions{position:fixed;top:max(58px,calc(env(safe-area-inset-top,0px) + 52px));left:50%;transform:translateX(-50%);z-index:8}
 #gameOverActions[hidden]{display:none}
 #gameOverMenu{background:var(--accent);border:1px solid var(--accent);border-radius:5px;padding:8px 14px;color:#17120a;font:700 14px var(--display);cursor:pointer;box-shadow:0 3px 14px #0009}
@@ -281,6 +284,7 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
     <h1>Smash de Criaturas</h1>
     <div class="pre-menu-actions" id="preMenuActions">
       <button type="button" class="play-button" id="preMenuPlay">Jugar</button>
+      <button type="button" class="credits-button" id="preMenuVersion">Versión y novedades</button>
       <button type="button" class="credits-button" id="preMenuCredits">Créditos</button>
     </div>
     <div class="credits-card" id="creditsCard" hidden>
@@ -288,6 +292,18 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
       <p>Hecho por <b>Óliver</b> y <b>Lucas Sanchez</b></p>
       <p>Bug Finder: <b>Rubén Mnatsakanyan</b></p>
       <button type="button" class="ghost" id="creditsBack">Volver</button>
+    </div>
+    <div class="version-card" id="versionCard" hidden>
+      <h2>Versión y novedades</h2>
+      <p class="version-number">Versión 1.0.0</p>
+      <ul>
+        <li>Combates online con salas por código y búsqueda automática de rival.</li>
+        <li>Modo competitivo con rangos, clasificación y chat durante la partida.</li>
+        <li>Confirmación y reintentos al unirse a una sala para recuperarse de fallos temporales de conexión.</li>
+        <li>45 criaturas, cuatro aspectos por criatura y modos Versus, Relevo, Supervivencia, Boss Rush, Vóley y Entrenamiento.</li>
+        <li>Editor de escenarios, colección de personajes, recompensas y tienda.</li>
+      </ul>
+      <button type="button" class="ghost" id="versionBack">Volver</button>
     </div>
   </section>
   <div class="profile-bar">
@@ -1128,6 +1144,8 @@ function refresh(p,full,broadcast=true){
 }
 buildPanel(0);buildPanel(1);refresh(0,true);refresh(1,true);
 $('preMenuPlay').onclick=()=>{$('preMenu').hidden=true;$('appHeader').hidden=false;$('menu').hidden=false;window.scrollTo(0,0);};
+$('preMenuVersion').onclick=()=>{$('preMenuActions').hidden=true;$('versionCard').hidden=false;};
+$('versionBack').onclick=()=>{$('versionCard').hidden=true;$('preMenuActions').hidden=false;};
 $('preMenuCredits').onclick=()=>{$('preMenuActions').hidden=true;$('creditsCard').hidden=false;};
 $('creditsBack').onclick=()=>{$('creditsCard').hidden=true;$('preMenuActions').hidden=false;};
 $('stageSeg').innerHTML=ST.map((s,i)=>'<button type="button" data-i="'+i+'">'+s.n+'</button>').join('')+'<button type="button" data-i="3">Aleatorio</button>';
@@ -2679,7 +2697,10 @@ requestAnimationFrame(frame);
   let onlineGuestReady = false
   let onlineSelections = { host: { c: 0, s: 0 }, guest: { c: 1, s: 0 } }
   let onlineNames = { host: '', guest: '' }
-  let onlineJoinNoticeSent = false
+  let onlineRoomAcknowledged = false
+  let onlineJoinRetryTimer = null
+  let onlineJoinRetryCount = 0
+  let onlineJoinRequestInFlight = false
   let onlineSnapshotTimer = 0
   let onlineInputTimer = 0
   let onlinePendingInput = null
@@ -2920,6 +2941,11 @@ requestAnimationFrame(frame);
     onlineHostId = null
     onlineGuestReady = false
     onlineReady = false
+    onlineRoomAcknowledged = false
+    if (onlineJoinRetryTimer !== null) clearTimeout(onlineJoinRetryTimer)
+    onlineJoinRetryTimer = null
+    onlineJoinRetryCount = 0
+    onlineJoinRequestInFlight = false
     onlineNames = { host: '', guest: '' }
     matchmakingTicket = null
     matchmakingStarted = false
@@ -3012,7 +3038,11 @@ requestAnimationFrame(frame);
     onlineHostId = null
     onlineGuestReady = false
     onlineReady = false
-    onlineJoinNoticeSent = false
+    onlineRoomAcknowledged = false
+    if (onlineJoinRetryTimer !== null) clearTimeout(onlineJoinRetryTimer)
+    onlineJoinRetryTimer = null
+    onlineJoinRetryCount = 0
+    onlineJoinRequestInFlight = false
     onlineNames = { host: '', guest: '' }
     document.body.classList.remove('online-game')
     document.querySelector('#onlineReady').hidden = true
@@ -3045,7 +3075,6 @@ requestAnimationFrame(frame);
     onlineCodeInput.value = code
     setOnlineStatus(role === 'host' ? `Creando sala ${code}...` : `Conectando con la sala ${code}...`)
     onlineHostId = role === 'host' ? window.currentLogin?.id : null
-    onlineJoinNoticeSent = false
     updateOnlinePlayerNames()
     const presenceKey = `${window.currentLogin?.id || 'guest'}-${randomToken()}`
     onlineChannel = supabase.channel(`smash-room-${code}`, {
@@ -3085,6 +3114,11 @@ requestAnimationFrame(frame);
           if (payload.guestName) onlineNames.guest = cleanNickname(payload.guestName)
           if (payload.hostId) {
             onlineHostId = payload.hostId
+            onlineRoomAcknowledged = true
+            if (onlineJoinRetryTimer !== null) clearTimeout(onlineJoinRetryTimer)
+            onlineJoinRetryTimer = null
+            onlineJoinRetryCount = 0
+            onlineJoinRequestInFlight = false
             if (onlineHostPresenceTimer !== null) clearTimeout(onlineHostPresenceTimer)
             onlineHostPresenceTimer = null
           }
@@ -3096,7 +3130,7 @@ requestAnimationFrame(frame);
             onlineSelections.guest = applyOnlineSelection(1, payload.guestSelection)
             if (!onlineSelections.guest) return
           }
-          document.querySelector('#onlineReady').hidden = false
+          document.querySelector('#onlineReady').hidden = !onlineRoomAcknowledged
           updateOnlinePlayerNames()
           setOnlineStatus(onlineAutoStart
             ? `Rival conectado: ${onlineNames.host}. El combate empieza en unos segundos; elige criatura o espera.`
@@ -3175,9 +3209,7 @@ requestAnimationFrame(frame);
                     })
                   }, 15000)
                 }
-                setOnlineStatus(onlineAutoStart
-                  ? `Conectado a ${onlineNames.host || 'la sala'}. El combate empieza en 8 segundos; elige criatura o espera.`
-                  : `Conectado a ${onlineNames.host || 'la sala'}. Esperando al anfitrión.`)
+                setOnlineStatus('Esperando confirmación del anfitrión...')
               } else {
                 window.onlineBattle?.updateSelection('host', window.onlineSelection.get(0))
                 setOnlineStatus(`Sala ${code} creada. Comparte este código con tu rival.`)
@@ -3323,7 +3355,11 @@ requestAnimationFrame(frame);
         setOnlineStatus('El rival se desconectó de la sala.')
       } else if (onlineRole === 'guest' && onlineHostId) {
         onlineHostId = null
-        onlineJoinNoticeSent = false
+        onlineRoomAcknowledged = false
+        if (onlineJoinRetryTimer !== null) clearTimeout(onlineJoinRetryTimer)
+        onlineJoinRetryTimer = null
+        onlineJoinRetryCount = 0
+        onlineJoinRequestInFlight = false
         document.querySelector('#onlineReady').hidden = true
         onlineNames.host = ''
         updateOnlinePlayerNames()
@@ -3343,19 +3379,52 @@ requestAnimationFrame(frame);
       onlineSelections.host = applyOnlineSelection(0, opponent.selection)
       if (!onlineSelections.host) return
     }
-    document.querySelector('#onlineReady').hidden = false
+    document.querySelector('#onlineReady').hidden = !onlineRoomAcknowledged
     updateOnlinePlayerNames()
-    if (!onlineJoinNoticeSent) {
-      onlineJoinNoticeSent = true
-      if (onlineAutoStart) {
-        setOnlineStatus(`Rival conectado: ${onlineNames.host}. El combate empieza en unos segundos; elige criatura o espera.`)
-      }
-      onlineChannel.send({
-        type: 'broadcast',
-        event: 'joined',
-        payload: { userId: window.currentLogin?.id, nickname: onlineName(), selection: window.onlineSelection.get(1), ready: onlineReady }
-      })
+    if (!onlineRoomAcknowledged) {
+      setOnlineStatus(`Anfitrión encontrado: ${onlineNames.host}. Confirmando la sala...`)
+      requestOnlineRoomJoin(onlineChannel)
     }
+  }
+
+  const requestOnlineRoomJoin = (channel) => {
+    if (onlineRoomAcknowledged || onlineJoinRetryTimer !== null || onlineJoinRequestInFlight
+      || onlineChannel !== channel || onlineRole !== 'guest') return
+    const attempt = async () => {
+      onlineJoinRetryTimer = null
+      if (onlineRoomAcknowledged || onlineChannel !== channel || onlineRole !== 'guest') return
+      if (onlineJoinRequestInFlight) return
+      if (onlineJoinRetryCount >= 12) {
+        onlineJoinRequestInFlight = true
+        try {
+          await leaveOnlineRoom()
+        } catch (error) {
+          console.error('No se pudo cerrar la conexión de sala sin confirmar:', error.message)
+        } finally {
+          onlineJoinRequestInFlight = false
+        }
+        setOnlineStatus('El anfitrión no confirmó la sala. Comprueba el código o vuelve a buscar rival.', true)
+        return
+      }
+      onlineJoinRetryCount += 1
+      onlineJoinRequestInFlight = true
+      try {
+        const status = await channel.send({
+          type: 'broadcast',
+          event: 'joined',
+          payload: { userId: window.currentLogin?.id, nickname: onlineName(), selection: window.onlineSelection.get(1), ready: onlineReady }
+        })
+        if (status !== 'ok') throw new Error(`Broadcast devolvió el estado ${status}.`)
+      } catch (error) {
+        console.error('No se pudo confirmar la unión a la sala:', error.message)
+      } finally {
+        onlineJoinRequestInFlight = false
+      }
+      if (!onlineRoomAcknowledged && onlineChannel === channel && onlineRole === 'guest') {
+        onlineJoinRetryTimer = setTimeout(() => { void attempt() }, 1000)
+      }
+    }
+    onlineJoinRetryTimer = setTimeout(() => { void attempt() }, 0)
   }
 
   const randomToken = () => Array.from(
