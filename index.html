@@ -1488,7 +1488,7 @@ function startSp(f){
  if(k==='spin'){f.vx=f.dir*160;}
  beep(520,.12,'sawtooth',.03);
 }
-function startUlt(f){const sup=f.ult>=ULT_MAX-.01;f.ult=0;f.ai.sup=undefined;f.hit=new Set();f.act={kind:'ult',sp:true,ult:true,sup,t:0,dur:sup?1.35:1.15};f.inv=Math.max(f.inv,sup?1.7:1.2);f.vx=0;f.vy=0;f.dashT=0;
+function startUlt(f){const sup=f.ult>=ULT_MAX-.01;f.ult=0;f.ai.sup=undefined;f.hit=new Set();f.act={kind:'ult',sp:true,ult:true,sup,t:0,dur:sup?1.35:1.15};f.inv=Math.max(f.inv,sup?1.7:1.2);f.hs=0;f.stunT=0;f.vx=0;f.vy=0;f.dashT=0;
  ultFx={t:0,f,name:(sup?'Súper ':'')+f.def.ult,sup};if(sup){ftext(f.x,f.y-120,'¡SOBRECARGA IMPARABLE!','#e08aff',22);ring(f.x,f.y-30,220,'#e08aff',.7,9);spark(f.x,f.y-30,'#e08aff',50,620);beep(90,.9,'sawtooth',.08);}shake=10;beep(160,.6,'sawtooth',.07);spark(f.x,f.y-30,pal(f.sk,tt).acc,30,400);ring(f.x,f.y-30,120,pal(f.sk,tt).acc,.5,5);}
 function startRoll(f,d){f.shield=Math.max(0,f.shield-10);f.shDelay=.8;f.dodgeCd=.6;f.roll={t:0,dur:.4,dir:d};f.dir=d;f.shielding=false;f.vx=d*430;f.run=false;
  for(let n=0;n<6;n++)pt(f.x,f.y-2,rnd(-60,60),rnd(-60,-10),.35,rnd(2,4),'#d8d8e0',{shr:true});beep(420,.08,'triangle',.03);}
@@ -2266,6 +2266,7 @@ function step(f,dt){
  if(f.hold>0){f.hold-=dt;f.vx=f.vy=0;f.y=f.holdY||130;if(!f.isCPU&&(inp.jump||inp.atk||inp.sp||inp.l||inp.r))f.hold=0;f.run=false;f.shielding=false;return;}
  if(f.ledge){f.shield=Math.min(100,f.shield+16*dt);ledgeStep(f,inp,prevIn,dt);return;}
  const stun=f.hs>0||f.stunT>0,free=!stun&&!f.act&&!f.roll;
+ if(stun&&inp.ult&&f.ult>=100&&!f.act&&!f.roll)startUlt(f);
  const top=260*f.def.spd*f.spdM*(f.slowT>0?.5:1)*fast*(f.amu==='feet'?1.12:1);
  const inv=gravT>0,jumpK=(MOD.grav?.85:1)*(fxOn(f,'boots')?1.35:1)*(inv?-1:1);
  f.shielding=false;
@@ -2573,7 +2574,13 @@ function frame(ts){
   if(state==='over'){const ps=pads();ps.forEach(pd=>{if(pd.buttons[9]&&pd.buttons[9].pressed&&!padPrev.o){padPrev.o=1;startGame();}if(pd.buttons[1]&&pd.buttons[1].pressed)toMenu();});if(!ps.some(pd=>pd.buttons[9]&&pd.buttons[9].pressed))padPrev.o=0;}
   if(state==='count'){count-=dt;if(count<=0)state='play';fighters.forEach(f=>{f.t+=dt;});}
   else if(state==='play'||state==='over'){
-   if(hitstop>0)hitstop-=dt;
+   if(hitstop>0){
+    if(state==='play'&&window.onlineBattle?.getState().role!=='guest')for(const f of fighters){
+     if(f.dead||f.isCPU||f.dummy||f.ult<100||(f.hs<=0&&f.stunT<=0)||f.act||f.roll||f.hold>0||f.ledge)continue;
+     if(readInput(f.p).ult)startUlt(f);
+    }
+    hitstop-=dt;
+   }
    else if(state==='play'&&window.onlineBattle?.getState().role!=='guest'){const ul=fighters.find(f=>f.act&&f.act.ult&&f.act.t<.55);
     fighters.slice().forEach(f=>{if(!f.dead&&(!ul||f===ul))step(f,dt);});
     if(!ul){stepProjs(dt);itemsStep(dt);trapsStep(dt);if(mode==='volley'){if(state==='play')volleyStep(dt);}else if(mode==='train')trainStep(dt);else if(mode==='surv')survStep(dt);else if(mode==='boss'&&state==='play')rushStep(dt);}
