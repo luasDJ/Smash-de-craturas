@@ -2640,6 +2640,9 @@ requestAnimationFrame(frame);
   let matchmakingStarting = false
   let onlineRole = null
   let onlineCode = ''
+  let onlineAutoStart = false
+  let onlineAutoStartTimer = null
+  let onlineBattleStarted = false
   let onlineGuestId = null
   let onlineHostId = null
   let onlineReady = false
@@ -2701,7 +2704,7 @@ requestAnimationFrame(frame);
   }
 
   const updateOnlineStartButton = () => {
-    const canStart = onlineRole === 'host' && Boolean(onlineGuestId) && onlineGuestReady
+    const canStart = onlineRole === 'host' && Boolean(onlineGuestId)
     document.querySelector('#onlineStart').disabled = Boolean(websiteBlockStatus?.combat_blocked) || !canStart
     document.querySelector('#onlineMatchmake').disabled = Boolean(websiteBlockStatus?.combat_blocked)
   }
@@ -2831,6 +2834,10 @@ requestAnimationFrame(frame);
     matchmakingChannel = null
     onlineRole = null
     onlineCode = ''
+    onlineAutoStart = false
+    onlineBattleStarted = false
+    if (onlineAutoStartTimer !== null) clearTimeout(onlineAutoStartTimer)
+    onlineAutoStartTimer = null
     onlineGuestId = null
     onlineHostId = null
     onlineGuestReady = false
@@ -2907,6 +2914,10 @@ requestAnimationFrame(frame);
     onlineChannel = null
     onlineRole = null
     onlineCode = ''
+    onlineAutoStart = false
+    onlineBattleStarted = false
+    if (onlineAutoStartTimer !== null) clearTimeout(onlineAutoStartTimer)
+    onlineAutoStartTimer = null
     onlinePendingInput = null
     onlineInputTimer = 0
     onlineSnapshotTimer = 0
@@ -2927,11 +2938,13 @@ requestAnimationFrame(frame);
     setOnlineStatus('Has salido de la sala.')
   }
 
-  const connectOnlineRoom = async (code, role, names = {}) => {
+  const connectOnlineRoom = async (code, role, names = {}, autoStart = false) => {
     await stopMatchmaking()
     await leaveOnlineRoom()
     onlineCode = code
     onlineRole = role
+    onlineAutoStart = autoStart
+    onlineBattleStarted = false
     onlineNames = {
       host: cleanNickname(names.host) || (role === 'host' ? onlineName() : ''),
       guest: cleanNickname(names.guest) || (role === 'guest' ? onlineName() : '')
@@ -2981,7 +2994,9 @@ requestAnimationFrame(frame);
           }
           document.querySelector('#onlineReady').hidden = false
           updateOnlinePlayerNames()
-          setOnlineStatus(`Rival conectado: ${onlineNames.host}. Elige tu criatura y pulsa listo.`)
+          setOnlineStatus(onlineAutoStart
+            ? `Rival conectado: ${onlineNames.host}. El combate empieza en unos segundos; elige criatura o espera.`
+            : `Rival conectado: ${onlineNames.host}. Elige tu criatura y pulsa listo.`)
         })
         .on('broadcast', { event: 'joined' }, ({ payload }) => {
           if (onlineRole === 'host') registerOnlineGuest(payload)
@@ -2990,7 +3005,8 @@ requestAnimationFrame(frame);
           if (onlineRole === 'host' && payload.ready) {
             onlineGuestReady = true
             updateOnlineStartButton()
-            setOnlineStatus('Ambos jugadores están listos.')
+            if (onlineAutoStart) startOnlineRoomBattle()
+            else setOnlineStatus('Ambos jugadores están listos.')
           }
         })
         .on('broadcast', { event: 'start' }, ({ payload }) => {
@@ -2999,6 +3015,8 @@ requestAnimationFrame(frame);
               setOnlineStatus('El combate está bloqueado por administración.', true)
               return
             }
+            if (onlineBattleStarted) return
+            onlineBattleStarted = true
             window.beginOnlineBattle({
               role: 'guest',
               hostSelection: payload.hostSelection,
@@ -3016,8 +3034,11 @@ requestAnimationFrame(frame);
         })
         .on('broadcast', { event: 'leave' }, ({ payload }) => {
           if (onlineRole === 'host') {
+            if (onlineAutoStartTimer !== null) clearTimeout(onlineAutoStartTimer)
+            onlineAutoStartTimer = null
             onlineGuestId = null
             onlineGuestReady = false
+            onlineAutoStart = false
             onlineNames.guest = ''
             updateOnlinePlayerNames()
             updateOnlineStartButton()
@@ -3034,12 +3055,17 @@ requestAnimationFrame(frame);
               if (presenceStatus !== 'ok') throw new Error(`Presence devolvió el estado ${presenceStatus}.`)
               if (role === 'guest') {
                 window.onlineBattle?.updateSelection('guest', window.onlineSelection.get(1))
-                setOnlineStatus(`Conectado a ${onlineNames.host || 'la sala'}. Esperando al anfitrión.`)
+                setOnlineStatus(onlineAutoStart
+                  ? `Conectado a ${onlineNames.host || 'la sala'}. El combate empieza en 8 segundos; elige criatura o espera.`
+                  : `Conectado a ${onlineNames.host || 'la sala'}. Esperando al anfitrión.`)
               } else {
                 window.onlineBattle?.updateSelection('host', window.onlineSelection.get(0))
                 setOnlineStatus(`Sala ${code} creada. Comparte este código con tu rival.`)
               }
               syncRoomPresence()
+              if (role === 'host' && onlineAutoStart && onlineGuestId && onlineAutoStartTimer !== null) {
+                setOnlineStatus(`Rival conectado: ${onlineNames.guest}. La partida empieza en 8 segundos; puedes elegir criatura o iniciar antes.`)
+              }
               resolve()
             } catch (error) {
               reject(error)
@@ -3090,6 +3116,32 @@ requestAnimationFrame(frame);
     })
   }
 
+  const startOnlineRoomBattle = async () => {
+    if (onlineBattleStarted || window.combatBlocked || onlineRole !== 'host' || !onlineGuestId || !onlineChannel) return false
+    if (onlineAutoStartTimer !== null) clearTimeout(onlineAutoStartTimer)
+    onlineAutoStartTimer = null
+    onlineBattleStarted = true
+    const lives = +document.querySelector('#lives').value
+    const stage = document.querySelector('#stageSeg')?.querySelector('.on')?.dataset.i
+    const payload = {
+      hostSelection: onlineSelections.host,
+      guestSelection: onlineSelections.guest,
+      lives,
+      stage: stage === '3' ? 3 : +stage || 0
+    }
+    try {
+      const status = await onlineChannel.send({ type: 'broadcast', event: 'start', payload })
+      if (status !== 'ok') throw new Error(`Broadcast devolvió el estado ${status}.`)
+      window.beginOnlineBattle({ role: 'host', ...payload })
+      return true
+    } catch (error) {
+      onlineBattleStarted = false
+      setOnlineStatus(`No se pudo iniciar el combate online: ${error.message}`, true)
+      console.error('No se pudo iniciar el combate online:', error.message)
+      return false
+    }
+  }
+
   const registerOnlineGuest = (player) => {
     if (onlineRole !== 'host' || !player?.userId || player.userId === window.currentLogin?.id) return
     const firstJoin = onlineGuestId !== player.userId
@@ -3105,15 +3157,42 @@ requestAnimationFrame(frame);
     updateOnlinePlayerNames()
     updateOnlineStartButton()
     publishOnlineRoomState()
-    if (firstJoin) setOnlineStatus(`Rival conectado: ${onlineNames.guest}. Esperando que esté listo.`)
+    if (firstJoin && onlineAutoStart) {
+      setOnlineStatus(`Rival conectado: ${onlineNames.guest}. La partida empieza en 8 segundos; puedes elegir criatura o iniciar antes.`)
+      onlineAutoStartTimer = setTimeout(() => {
+        startOnlineRoomBattle()
+      }, 8000)
+    } else if (firstJoin) setOnlineStatus(`Rival conectado: ${onlineNames.guest}. Elige criatura y pulsa iniciar.`)
     else if (onlineGuestReady) setOnlineStatus('Ambos jugadores están listos.')
+    if (onlineAutoStart && onlineGuestReady) startOnlineRoomBattle()
   }
 
   const syncRoomPresence = () => {
     if (!onlineChannel || !onlineRole) return
     const members = Object.values(onlineChannel.presenceState()).flat()
     const opponent = members.find((member) => member.userId && member.userId !== window.currentLogin?.id)
-    if (!opponent) return
+    if (!opponent) {
+      if (onlineRole === 'host' && onlineGuestId) {
+        if (onlineAutoStartTimer !== null) clearTimeout(onlineAutoStartTimer)
+        onlineAutoStartTimer = null
+        onlineGuestId = null
+        onlineGuestReady = false
+        onlineAutoStart = false
+        document.querySelector('#onlineStart').hidden = true
+        onlineNames.guest = ''
+        updateOnlinePlayerNames()
+        updateOnlineStartButton()
+        setOnlineStatus('El rival se desconectó de la sala.')
+      } else if (onlineRole === 'guest' && onlineHostId) {
+        onlineHostId = null
+        onlineJoinNoticeSent = false
+        document.querySelector('#onlineReady').hidden = true
+        onlineNames.host = ''
+        updateOnlinePlayerNames()
+        setOnlineStatus('El anfitrión se desconectó de la sala.')
+      }
+      return
+    }
     if (onlineRole === 'host') {
       registerOnlineGuest(opponent)
       return
@@ -3128,6 +3207,9 @@ requestAnimationFrame(frame);
     updateOnlinePlayerNames()
     if (!onlineJoinNoticeSent) {
       onlineJoinNoticeSent = true
+      if (onlineAutoStart) {
+        setOnlineStatus(`Rival conectado: ${onlineNames.host}. El combate empieza en unos segundos; elige criatura o espera.`)
+      }
       onlineChannel.send({
         type: 'broadcast',
         event: 'joined',
@@ -3189,7 +3271,7 @@ requestAnimationFrame(frame);
     setOnlineStatus(`Rival encontrado: ${names[role === 'host' ? 'guest' : 'host']}. Conectando...`)
     try {
       await stopMatchmaking()
-      await connectOnlineRoom(code, role, names)
+      await connectOnlineRoom(code, role, names, true)
     } catch (error) {
       setOnlineStatus(`No se pudo completar el emparejamiento: ${error.message}`, true)
       console.error('No se pudo completar el emparejamiento online:', error.message)
@@ -3305,6 +3387,7 @@ requestAnimationFrame(frame);
       const presenceStatus = await onlineChannel?.track(roomPresencePayload())
       if (presenceStatus !== 'ok') throw new Error(`Presence devolvió el estado ${presenceStatus}.`)
       await onlineChannel?.send({ type: 'broadcast', event: 'ready', payload: { ready: true } })
+      setOnlineStatus('Listo. Esperando a que empiece el combate...')
     } catch (error) {
       onlineReady = false
       button.disabled = false
@@ -3314,17 +3397,7 @@ requestAnimationFrame(frame);
   })
 
   document.querySelector('#onlineStart').addEventListener('click', () => {
-    if (window.combatBlocked || onlineRole !== 'host' || !onlineGuestId || !onlineGuestReady) return
-    const lives = +document.querySelector('#lives').value
-    const stage = document.querySelector('#stageSeg')?.querySelector('.on')?.dataset.i
-    const payload = {
-      hostSelection: onlineSelections.host,
-      guestSelection: onlineSelections.guest,
-      lives,
-      stage: stage === '3' ? 3 : +stage || 0
-    }
-    onlineChannel.send({ type: 'broadcast', event: 'start', payload })
-    window.beginOnlineBattle({ role: 'host', ...payload })
+    startOnlineRoomBattle()
   })
 
   document.querySelector('#onlineChatSend').addEventListener('click', () => sendOnlineChat(onlineChatInput))

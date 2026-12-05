@@ -26,7 +26,7 @@ El combate online usa canales Broadcast y Presence de Supabase Realtime. No hace
 1. Habilita **Realtime** en el proyecto Supabase.
 2. Mantén habilitados Broadcast y Presence para los canales públicos del cliente.
 3. Pulsa **Combate en línea** para buscar rival automáticamente, o usa **Crear sala** y comparte el código.
-4. Cuando se encuentre rival, ambos eligen personaje; el invitado pulsa **Estoy listo** y el anfitrión pulsa **Iniciar combate**.
+4. Cuando se encuentre rival, ambos tienen unos segundos para elegir personaje; el combate empieza automáticamente a los 8 segundos. El invitado puede pulsar **Estoy listo** o el anfitrión **Iniciar combate** para empezar antes.
 5. Las cuentas nuevas guardan el nickname en sus metadatos de autenticación. A las cuentas antiguas sin nickname se les pedirá elegir uno al entrar.
 
 Los nicknames aparecen sobre los paneles de selección y se usan en el chat. Las salas, la cola de matchmaking y los mensajes son temporales: no requieren tablas ni se conservan al salir.
