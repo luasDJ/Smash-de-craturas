@@ -1097,6 +1097,15 @@ const team=[[{c:0,s:0},{c:1,s:0},{c:0,s:0}],[{c:1,s:0},{c:0,s:0},{c:1,s:0}]],slo
 let ownedCharacters=new Set(['fox','otter']);
 function characterAccessible(d){return d.secret?unlocked:ownedCharacters.has(d.id);}
 function selectableIndices(){return D.reduce((ids,d,i)=>{if(characterAccessible(d))ids.push(i);return ids;},[]);}
+function diversifyDuplicateSkins(){
+ const picks=mode==='tag'?team.flat():mode2==='none'?[sel[0]]:sel,used=new Map();let changed=false;
+ for(const pick of picks){const skins=D[pick.c].skins;let taken=used.get(pick.c);if(!taken){taken=new Set();used.set(pick.c,taken);}
+  if(!Number.isInteger(pick.s)||!skins[pick.s]){pick.s=0;changed=true;}
+  if(taken.has(pick.s)){const alternate=skins.findIndex((_,i)=>!taken.has(i));if(alternate>=0){pick.s=alternate;changed=true;}}
+  taken.add(pick.s);}
+ if(mode==='tag')for(let p=0;p<2;p++)Object.assign(sel[p],team[p][slot[p]]);
+ return changed;
+}
 window.rewardsCatalog=D.slice(0,BASE_N).map(({id,name})=>({id,name}));
 window.setUnlockedCharacters=ids=>{
  ownedCharacters=new Set(['fox','otter',...ids.filter(id=>D.slice(0,BASE_N).some(d=>d.id===id))]);
@@ -1125,10 +1134,12 @@ function buildPanel(p){
 }
 function refresh(p,full,broadcast=true){
  if(!D[sel[p].c].skins[sel[p].s]){sel[p].s=0;full=true;}
+ if(mode==='tag')Object.assign(team[p][slot[p]],sel[p]);
+ if(diversifyDuplicateSkins()){full=true;refresh(1-p,true,broadcast);}
  $('secbox'+p).hidden=!unlocked;
  const d=D[sel[p].c],sk=d.skins[sel[p].s];
  const te=$('team'+p);te.hidden=mode!=='tag';
- if(mode==='tag'){Object.assign(team[p][slot[p]],sel[p]);
+ if(mode==='tag'){
   te.innerHTML=team[p].map((q,i)=>'<button type="button" class="slot'+(i===slot[p]?' on':'')+'" data-i="'+i+'" aria-label="Puesto '+(i+1)+' del equipo: '+D[q.c].name+'"><canvas width="60" height="72"></canvas><span>'+(i+1)+'. '+D[q.c].name+'</span></button>').join('');
   [...te.children].forEach((b,i)=>{const c=b.firstChild.getContext('2d');c.translate(30,70);c.scale(.9,.9);drawCreature(c,D[team[p][i].c],D[team[p][i].c].skins[team[p][i].s],.5,false);});}
  $('pl'+p).querySelectorAll('.card').forEach(b=>{const i=+b.dataset.i,d=D[i],available=characterAccessible(d);b.setAttribute('aria-disabled',String(!available));b.classList.toggle('on',i===sel[p].c);b.classList.toggle('locked',!available);b.title=available?d.name:'Personaje bloqueado';b.lastElementChild.textContent=available?d.name:'🔒 ???';if(full)thumb(b.firstChild,i,p);});
