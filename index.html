@@ -4772,7 +4772,11 @@ requestAnimationFrame(frame);
       const { data, error } = await supabase.auth.signUp({
         email: authEmail.value.trim(),
         password: authPassword.value,
-        options: { captchaToken, data: { nickname } }
+        options: {
+          captchaToken,
+          data: { nickname },
+          emailRedirectTo: `${window.location.origin}/confirmacion.html`
+        }
       })
       if (error) throw error
       if (data.session) {

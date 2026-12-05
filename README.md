@@ -15,6 +15,10 @@
 
 5. La aplicación da 30 gemas al terminar una partida (no Entrenamiento). Los sobres cuestan 100 gemas; pueden desbloquear un personaje o dar 50 gemas. Los personajes repetidos compensan 50 gemas.
 
+## Confirmación de correo
+
+Al registrarse, Supabase devuelve al jugador a `confirmacion.html`, que valida el enlace y muestra si la cuenta quedó activada. En **Authentication → URL Configuration → Redirect URLs**, permite `https://TU_DOMINIO/confirmacion.html` (y la URL equivalente de desarrollo si la usas). Para servir la página en un subdominio real, configura ese hostname en el proveedor de hosting y el registro DNS correspondiente; después, el `emailRedirectTo` del registro debe apuntar a `https://TU_SUBDOMINIO/confirmacion.html`.
+
 El panel aparece solo para cuentas añadidas a `game_admins`. Permite otorgar gemas/personajes, bloquear o desbloquear cuentas registradas por correo, bloquear toda la web mostrando un motivo y publicar un anuncio en vivo con audio opcional. Un administrador autorizado puede seguir entrando para desbloquear la web. Los bloqueos de cuentas se aplican en las funciones de Supabase y se notifican a las sesiones abiertas. Los avisos usan Supabase Realtime; la música se guarda en el bucket `admin-abuse-music` (máximo 10 MB por archivo; MP3, OGG, WAV o M4A). El audio del anuncio se intenta reproducir en bucle como música de fondo y reemplaza la música del juego; el aviso visual desaparece a los cinco segundos y el reproductor no muestra controles. Si el navegador bloquea la reproducción automática, interactúa con la página o usa el botón de música.
 
 `SMASH26` desbloquea los personajes ocultos; no es una credencial administrativa porque el código del juego es público. No configures la `service_role` key en la web; la clave publicable del cliente es suficiente.

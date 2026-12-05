@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d1017">
+  <title>Confirmación de cuenta | Smash de Criaturas</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+  <style>
+    :root{color-scheme:dark;--bg:#0d1017;--panel:#161b26;--line:#2b3348;--fg:#eef1f8;--mute:#9aa4bd;--accent:#ffb23d;--display:'Chakra Petch','Trebuchet MS',sans-serif;--body:'Inter',system-ui,sans-serif}
+    *{box-sizing:border-box}
+    body{min-height:100vh;margin:0;padding:24px;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 0%,#252b36 0%,var(--bg) 62%);color:var(--fg);font:15px/1.5 var(--body)}
+    main{width:min(100%,480px);padding:32px 28px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:8px;text-align:center;box-shadow:0 24px 70px #0007}
+    .mark{width:64px;height:64px;margin:0 auto 18px;display:grid;place-items:center;border:1px solid #536044;border-radius:50%;background:#242d20;color:#b8e986;font-size:30px}
+    .mark.error{border-color:#74463f;background:#34211f;color:#ff8c7d}
+    h1{margin:0;font:700 28px/1.2 var(--display)}
+    p{margin:12px 0 0;color:var(--mute)}
+    a{display:inline-block;margin-top:24px;padding:11px 20px;border-radius:5px;background:var(--accent);color:#17120a;font-weight:700;text-decoration:none}
+    a:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+    [hidden]{display:none!important}
+    @media(max-width:480px){body{padding:16px}main{padding:28px 20px}h1{font-size:24px}}
+    @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+  </style>
+</head>
+<body>
+  <main aria-live="polite" aria-busy="true">
+    <div class="mark" id="mark" aria-hidden="true">…</div>
+    <h1 id="title">Confirmando tu correo</h1>
+    <p id="message">Estamos validando el enlace de Supabase.</p>
+    <a id="backLink" href="/" hidden>Volver a Smash de Criaturas</a>
+  </main>
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+    const supabase = createClient(
+      'https://wyylbnxfxskjajmijbcm.supabase.co',
+      'sb_publishable_G6yXqhqq3fOjd1AxhCzdxA_PVaTe0vs'
+    )
+    const main = document.querySelector('main')
+    const mark = document.querySelector('#mark')
+    const title = document.querySelector('#title')
+    const message = document.querySelector('#message')
+    const backLink = document.querySelector('#backLink')
+    const params = new URLSearchParams(`${window.location.search}&${window.location.hash.slice(1)}`)
+    const authError = params.get('error_description') || params.get('error')
+
+    function showResult(success, heading, detail) {
+      main.setAttribute('aria-busy', 'false')
+      mark.textContent = success ? '✓' : '!'
+      mark.classList.toggle('error', !success)
+      title.textContent = heading
+      message.textContent = detail
+      backLink.hidden = false
+    }
+
+    if (authError) {
+      showResult(false, 'No se pudo confirmar', authError)
+    } else {
+      try {
+        const { data, error } = await supabase.auth.getSession()
+        if (error) throw error
+        if (!data.session) throw new Error('El enlace no es válido o ya ha caducado. Solicita uno nuevo desde el juego.')
+        showResult(true, 'Correo confirmado', 'Tu cuenta ya está activada. Puedes volver al juego e iniciar sesión.')
+      } catch (error) {
+        showResult(false, 'No se pudo confirmar', error.message || 'El enlace no es válido o ya ha caducado.')
+      }
+    }
+  </script>
+</body>
+</html>
