@@ -124,6 +124,8 @@ body.training.touch #trainBar{margin-top:34px}
 @keyframes vshake{25%{transform:translateX(-8px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
 @media(prefers-reduced-motion:reduce){.vault.shake{animation:none}}
 .auth-screen{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,8,14,.96);backdrop-filter:blur(10px)}
+.banned-screen{z-index:1400}
+.banned-icon{width:58px;height:58px;margin:0 auto 14px;display:grid;place-items:center;border:1px solid #74463f;border-radius:50%;background:#34211f;color:var(--p1);font:700 30px var(--display)}
 .auth-card{width:min(100%,420px);background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:24px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.45)}
 .auth-card h2{font-family:var(--display);font-size:28px;margin:0 0 6px}
 .auth-card p{color:var(--mute);margin:0 0 18px}
@@ -189,6 +191,16 @@ body.training.touch #trainBar{margin-top:34px}
 .website-block-card button+button{margin-left:8px}
 .website-block-status{color:var(--mute);font-size:12px}
 .online-panel{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--p2);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.online-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,240px);gap:14px;align-items:start}
+.online-main{min-width:0;display:grid;gap:10px}
+.online-roster{min-width:0;border-left:1px solid var(--line);padding-left:14px}
+.online-roster-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.online-roster-head h3{margin:0;font:700 15px var(--display)}
+.online-roster-count{min-width:24px;padding:1px 7px;border-radius:10px;background:#233b36;color:#a8e8c4;text-align:center;font-size:11px;font-weight:700}
+.online-roster-status{margin:5px 0;color:var(--mute);font-size:11px}
+#onlinePlayersList{display:grid;gap:5px;max-height:240px;overflow:auto;margin:8px 0 0;padding:0;list-style:none}
+#onlinePlayersList li{overflow-wrap:anywhere;padding:5px 7px;border-left:2px solid var(--p2);background:var(--panel2);font-size:12px}
+@media(max-width:760px){.online-layout{grid-template-columns:1fr}.online-roster{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}#onlinePlayersList{max-height:160px}}
 .online-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .online-head h2{font:700 20px var(--display);margin:0}
 .online-actions{display:flex;gap:8px;flex-wrap:wrap}
@@ -264,6 +276,15 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
     </form>
     <button type="button" id="authGuest" class="guest">Continuar como invitado</button>
     <p id="authMessage" class="auth-message" role="status"></p>
+  </div>
+</section>
+
+<section id="bannedScreen" class="auth-screen banned-screen" role="alertdialog" aria-modal="true" aria-labelledby="bannedTitle" aria-describedby="bannedMessage" hidden>
+  <div class="auth-card">
+    <div class="banned-icon" aria-hidden="true">!</div>
+    <h2 id="bannedTitle">Usuario baneado</h2>
+    <p id="bannedMessage">Esta cuenta no puede acceder al juego porque ha sido baneada por administración.</p>
+    <button type="button" id="bannedDismiss" class="primary">Entendido</button>
   </div>
 </section>
 
@@ -361,25 +382,34 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
       <div class="online-head">
         <h2>Combate online</h2>
       </div>
-      <div class="competitive-panel">
-        <div class="competitive-card">
-          <h3>Tu rango competitivo</h3>
-          <p id="competitiveProfileStatus" role="status">Cargando clasificación…</p>
+      <div class="online-layout">
+        <div class="online-main">
+          <div class="competitive-panel">
+            <div class="competitive-card">
+              <h3>Tu rango competitivo</h3>
+              <p id="competitiveProfileStatus" role="status">Cargando clasificación…</p>
+            </div>
+            <div class="competitive-card">
+              <h3>Leaderboard competitivo</h3>
+              <div id="competitiveLeaderboard" class="competitive-list" aria-live="polite"></div>
+            </div>
+          </div>
+          <div class="online-actions">
+            <button type="button" class="ghost" id="onlineCreate">Crear sala</button>
+            <input id="onlineCode" maxlength="40" autocomplete="off" aria-label="Código de sala" placeholder="CÓDIGO">
+            <button type="button" class="ghost" id="onlineJoin">Unirse</button>
+          </div>
+          <div class="online-chat">
+            <div id="onlineChatLog" class="online-chat-log" role="log" aria-live="polite"></div>
+            <input id="onlineChatInput" maxlength="180" autocomplete="off" placeholder="Escribe al rival…">
+            <button type="button" class="ghost" id="onlineChatSend">Enviar</button>
+          </div>
         </div>
-        <div class="competitive-card">
-          <h3>Leaderboard competitivo</h3>
-          <div id="competitiveLeaderboard" class="competitive-list" aria-live="polite"></div>
-        </div>
-      </div>
-      <div class="online-actions">
-        <button type="button" class="ghost" id="onlineCreate">Crear sala</button>
-        <input id="onlineCode" maxlength="40" autocomplete="off" aria-label="Código de sala" placeholder="CÓDIGO">
-        <button type="button" class="ghost" id="onlineJoin">Unirse</button>
-      </div>
-      <div class="online-chat">
-        <div id="onlineChatLog" class="online-chat-log" role="log" aria-live="polite"></div>
-        <input id="onlineChatInput" maxlength="180" autocomplete="off" placeholder="Escribe al rival…">
-        <button type="button" class="ghost" id="onlineChatSend">Enviar</button>
+        <aside class="online-roster" aria-label="Jugadores en línea">
+          <div class="online-roster-head"><h3>Jugadores en línea</h3><span id="onlinePlayersCount" class="online-roster-count">0</span></div>
+          <p id="onlinePlayersStatus" class="online-roster-status" role="status">Conectando…</p>
+          <ul id="onlinePlayersList" aria-live="polite"></ul>
+        </aside>
       </div>
     </section>
     <div class="keys">
@@ -2724,6 +2754,7 @@ requestAnimationFrame(frame);
   let currentUserIsAdmin = false
   let progress = { gems: 0, unlocked_characters: ['fox', 'otter'], completed_matches: 0, gem_potions: 0 }
   let onlineChannel = null
+  let onlinePlayersChannel = null
   let matchmakingChannel = null
   let matchmakingTicket = null
   let matchmakingStarted = false
@@ -2758,6 +2789,17 @@ requestAnimationFrame(frame);
     authMessage.textContent = message
     authMessage.classList.toggle('error', error)
   }
+
+  const showBannedPopup = () => {
+    const bannedScreen = document.querySelector('#bannedScreen')
+    bannedScreen.hidden = false
+    document.querySelector('#bannedDismiss').focus()
+  }
+
+  document.querySelector('#bannedDismiss').addEventListener('click', () => {
+    document.querySelector('#bannedScreen').hidden = true
+    authEmail.focus()
+  })
 
   const cleanNickname = (value) => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : ''
   const validNickname = (value) => typeof value === 'string' && value.length >= 2 && value.length <= 20
@@ -2970,11 +3012,16 @@ requestAnimationFrame(frame);
     if (adminAbuseChannel) await supabase.removeChannel(adminAbuseChannel)
     if (gameBanChannel) await supabase.removeChannel(gameBanChannel)
     if (onlineChannel) await supabase.removeChannel(onlineChannel)
+    if (onlinePlayersChannel) await supabase.removeChannel(onlinePlayersChannel)
     if (matchmakingChannel) await supabase.removeChannel(matchmakingChannel)
     adminAbuseChannel = null
     gameBanChannel = null
     onlineChannel = null
+    onlinePlayersChannel = null
     matchmakingChannel = null
+    document.querySelector('#onlinePlayersList').replaceChildren()
+    document.querySelector('#onlinePlayersCount').textContent = '0'
+    document.querySelector('#onlinePlayersStatus').textContent = 'Desconectado'
     onlineRole = null
     onlineCode = ''
     onlineCompetitive = false
@@ -3038,6 +3085,54 @@ requestAnimationFrame(frame);
   }
 
   const onlineName = () => cleanNickname(window.currentLogin?.nickname) || 'Invitado'
+
+  const renderOnlinePlayers = (channel) => {
+    const list = document.querySelector('#onlinePlayersList')
+    const count = document.querySelector('#onlinePlayersCount')
+    const status = document.querySelector('#onlinePlayersStatus')
+    const names = Object.values(channel.presenceState())
+      .flat()
+      .map((player) => cleanNickname(player.nickname) || 'Invitado')
+      .sort((first, second) => first.localeCompare(second))
+
+    list.replaceChildren()
+    count.textContent = String(names.length)
+    status.textContent = names.length ? 'Activos ahora' : 'No hay jugadores conectados.'
+    for (const name of names) {
+      const item = document.createElement('li')
+      item.textContent = name
+      list.append(item)
+    }
+  }
+
+  const subscribeToOnlinePlayers = () => {
+    if (onlinePlayersChannel) return
+    const channel = supabase.channel('smash-online-players', {
+      config: { presence: { key: randomToken() } }
+    })
+    onlinePlayersChannel = channel
+    document.querySelector('#onlinePlayersStatus').textContent = 'Conectando…'
+    channel
+      .on('presence', { event: 'sync' }, () => {
+        if (onlinePlayersChannel === channel) renderOnlinePlayers(channel)
+      })
+      .subscribe(async (status) => {
+        if (onlinePlayersChannel !== channel) return
+        if (status === 'SUBSCRIBED') {
+          try {
+            const result = await channel.track({ nickname: onlineName() })
+            if (onlinePlayersChannel !== channel) return
+            if (result !== 'ok') throw new Error(`Presence devolvió el estado ${result}.`)
+            renderOnlinePlayers(channel)
+          } catch (error) {
+            document.querySelector('#onlinePlayersStatus').textContent = 'No se pudo cargar la lista.'
+            console.error('No se pudo publicar la presencia online:', error.message)
+          }
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          document.querySelector('#onlinePlayersStatus').textContent = 'No se pudo conectar con la lista.'
+        }
+      })
+  }
 
   const updateOnlinePlayerNames = () => {
     const labels = [
@@ -3842,11 +3937,17 @@ requestAnimationFrame(frame);
     gameBanChannel = supabase
       .channel(`game-ban-${userId}`)
       .on('postgres_changes', {
-        event: 'INSERT',
+        event: '*',
         schema: 'public',
         table: 'game_bans',
         filter: `user_id=eq.${userId}`
-      }, async () => {
+      }, async (payload) => {
+        if (payload.eventType === 'DELETE') return
+        const { data: banned, error: banCheckError } = await supabase.rpc('is_game_banned')
+        if (banCheckError || !banned) {
+          if (banCheckError) console.error('No se pudo verificar el estado del baneo:', banCheckError.message)
+          return
+        }
         const { error } = await supabase.auth.signOut()
         if (error) console.error('No se pudo cerrar la sesión de una cuenta bloqueada:', error.message)
         await removeRealtimeChannels()
@@ -3854,6 +3955,7 @@ requestAnimationFrame(frame);
         authScreen.hidden = false
         clearAdminAbuseNotice()
         setAuthMessage('Esta cuenta ha sido bloqueada por administración.', true)
+        showBannedPopup()
       })
       .subscribe((status) => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
@@ -3915,6 +4017,7 @@ requestAnimationFrame(frame);
       app.hidden = true
       authScreen.hidden = false
       setAuthMessage('Esta cuenta ha sido bloqueada por administración.', true)
+      showBannedPopup()
       return false
     }
     const { data: isAdmin, error: adminCheckError } = await supabase.rpc('is_game_admin')
@@ -3941,6 +4044,7 @@ requestAnimationFrame(frame);
     document.querySelector('#profileEmail').textContent = nickname
     document.querySelector('#profileKind').textContent = user?.email || (isGuest ? 'Cuenta de invitado sincronizada' : 'Cuenta sincronizada')
     updateOnlinePlayerNames()
+    subscribeToOnlinePlayers()
     document.querySelector('#adminPanel').hidden = true
     authScreen.hidden = true
     app.hidden = false
