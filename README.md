@@ -31,6 +31,8 @@ El combate online usa canales Broadcast y Presence de Supabase Realtime. No hace
 
 Los nicknames aparecen sobre los paneles de selección y se usan en el chat. Las salas, la cola de matchmaking y los mensajes son temporales: no requieren tablas ni se conservan al salir.
 
+**Combate competitivo:** pulsa **Combate competitivo** para entrar en una cola separada del combate normal. Se juega en Versus; la victoria da 25 puntos y la derrota 10. Los rangos son Bronce (0), Plata (100), Oro (250), Platino (500) y Diamante (900). El resultado solo actualiza puntos cuando ambos jugadores confirman el mismo ganador; si no coincide, no se conceden puntos. El perfil y los 50 primeros puestos aparecen en el panel online. Ejecuta `supabase/rewards.sql` para crear las tablas y funciones competitivas.
+
 El panel de administración permite entregar pociones x2 por correo o activar cargas globales. Cada carga duplica las 30 gemas de una partida válida y se consume al terminarla. Una carga global queda disponible una vez para cada jugador, incluidos los que se registren más adelante. Vuelve a ejecutar `supabase/rewards.sql` en el SQL Editor para corregir las funciones de entrega y habilitar las nuevas funciones.
 
 El historial privado muestra las últimas 30 partidas de la cuenta y permite ver grabaciones WebM del canvas (sin audio, máximo 50 MB) guardadas en el bucket privado `match-replays`. Las grabaciones requieren un navegador con `MediaRecorder`/WebM y una partida terminada. Los administradores pueden asignar o quitar el rol Bug Finder desde su panel; ese rol permite enviar reportes que aparecen en la lista de bugs del panel de administración.

@@ -46,6 +46,28 @@ create table if not exists public.reward_matches (
   replay_path text
 );
 
+create table if not exists public.competitive_profiles (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  points integer not null default 0 check (points >= 0),
+  matches_played integer not null default 0 check (matches_played >= 0),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.competitive_matches (
+  id uuid primary key default gen_random_uuid(),
+  host_id uuid not null references auth.users (id) on delete cascade,
+  guest_id uuid not null references auth.users (id) on delete cascade,
+  host_reported_winner uuid references auth.users (id) on delete set null,
+  guest_reported_winner uuid references auth.users (id) on delete set null,
+  result_status text not null default 'pending'
+    check (result_status in ('pending', 'settled', 'disputed')),
+  created_at timestamptz not null default now(),
+  settled_at timestamptz,
+  check (host_id <> guest_id),
+  check (host_reported_winner is null or host_reported_winner in (host_id, guest_id)),
+  check (guest_reported_winner is null or guest_reported_winner in (host_id, guest_id))
+);
+
 alter table public.reward_matches
   add column if not exists replay_path text;
 
@@ -137,6 +159,8 @@ alter table public.global_gem_potion_campaigns enable row level security;
 alter table public.global_gem_potion_claims enable row level security;
 alter table public.admin_gem_potion_audit enable row level security;
 alter table public.reward_matches enable row level security;
+alter table public.competitive_profiles enable row level security;
+alter table public.competitive_matches enable row level security;
 alter table public.game_admins enable row level security;
 alter table public.game_bug_finders enable row level security;
 alter table public.bug_reports enable row level security;
@@ -152,6 +176,8 @@ revoke all on public.global_gem_potion_campaigns from anon, authenticated;
 revoke all on public.global_gem_potion_claims from anon, authenticated;
 revoke all on public.admin_gem_potion_audit from anon, authenticated;
 revoke all on public.reward_matches from anon, authenticated;
+revoke all on public.competitive_profiles from anon, authenticated;
+revoke all on public.competitive_matches from anon, authenticated;
 revoke all on public.game_admins from anon, authenticated;
 revoke all on public.game_bug_finders from anon, authenticated;
 revoke all on public.bug_reports from anon, authenticated;
@@ -1087,9 +1113,194 @@ begin
 end;
 $$;
 
+create or replace function public.get_competitive_profile()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  profile public.competitive_profiles%rowtype;
+begin
+  if current_user_id is null then
+    raise exception 'Authentication required';
+  end if;
+  perform public.assert_game_not_banned();
+
+  insert into public.competitive_profiles (user_id)
+  values (current_user_id)
+  on conflict (user_id) do nothing;
+
+  select * into profile
+  from public.competitive_profiles
+  where user_id = current_user_id;
+
+  return jsonb_build_object(
+    'points', profile.points,
+    'matches_played', profile.matches_played
+  );
+end;
+$$;
+
+create or replace function public.get_competitive_leaderboard()
+returns table (
+  place bigint,
+  user_id uuid,
+  nickname text,
+  points integer,
+  matches_played integer
+)
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+  perform public.assert_game_not_banned();
+
+  return query
+  select
+    row_number() over (order by profile.points desc, profile.matches_played desc, profile.updated_at asc),
+    profile.user_id,
+    coalesce(nullif(btrim(user_record.raw_user_meta_data ->> 'nickname'), ''), 'Jugador'),
+    profile.points,
+    profile.matches_played
+  from public.competitive_profiles profile
+  join auth.users user_record on user_record.id = profile.user_id
+  order by profile.points desc, profile.matches_played desc, profile.updated_at asc
+  limit 50;
+end;
+$$;
+
+create or replace function public.start_competitive_match(opponent_user_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  new_match_id uuid;
+begin
+  if current_user_id is null then
+    raise exception 'Authentication required';
+  end if;
+  perform public.assert_game_not_banned();
+  if opponent_user_id is null or opponent_user_id = current_user_id then
+    raise exception 'A different opponent is required';
+  end if;
+
+  insert into public.competitive_profiles (user_id)
+  values (current_user_id), (opponent_user_id)
+  on conflict (user_id) do nothing;
+
+  insert into public.competitive_matches (host_id, guest_id)
+  values (current_user_id, opponent_user_id)
+  returning id into new_match_id;
+
+  return new_match_id;
+end;
+$$;
+
+create or replace function public.report_competitive_match_result(
+  p_match_id uuid,
+  p_winner_id uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  current_user_id uuid := auth.uid();
+  match_record public.competitive_matches%rowtype;
+begin
+  if current_user_id is null then
+    raise exception 'Authentication required';
+  end if;
+  perform public.assert_game_not_banned();
+  if p_winner_id is null then
+    raise exception 'A match winner is required';
+  end if;
+
+  select * into match_record
+  from public.competitive_matches
+  where id = p_match_id
+  for update;
+
+  if not found or current_user_id not in (match_record.host_id, match_record.guest_id) then
+    raise exception 'Competitive match not found for this player';
+  end if;
+  if match_record.settled_at is not null then
+    raise exception 'This competitive match already has a result';
+  end if;
+  if match_record.created_at > clock_timestamp() - interval '3 seconds' then
+    raise exception 'Competitive match is too short';
+  end if;
+  if p_winner_id not in (match_record.host_id, match_record.guest_id) then
+    raise exception 'Winner must be one of the players';
+  end if;
+
+  if current_user_id = match_record.host_id then
+    if match_record.host_reported_winner is not null
+      and match_record.host_reported_winner <> p_winner_id then
+      raise exception 'This player already reported a different result';
+    end if;
+    update public.competitive_matches
+    set host_reported_winner = p_winner_id
+    where id = p_match_id;
+  else
+    if match_record.guest_reported_winner is not null
+      and match_record.guest_reported_winner <> p_winner_id then
+      raise exception 'This player already reported a different result';
+    end if;
+    update public.competitive_matches
+    set guest_reported_winner = p_winner_id
+    where id = p_match_id;
+  end if;
+
+  select * into match_record
+  from public.competitive_matches
+  where id = p_match_id;
+
+  if match_record.host_reported_winner is null
+    or match_record.guest_reported_winner is null then
+    return jsonb_build_object('status', 'pending');
+  end if;
+
+  if match_record.host_reported_winner <> match_record.guest_reported_winner then
+    update public.competitive_matches
+    set result_status = 'disputed',
+        settled_at = clock_timestamp()
+    where id = p_match_id;
+    return jsonb_build_object('status', 'disputed');
+  end if;
+
+  update public.competitive_profiles
+  set points = points + case when user_id = p_winner_id then 25 else 10 end,
+      matches_played = matches_played + 1,
+      updated_at = clock_timestamp()
+  where user_id in (match_record.host_id, match_record.guest_id);
+
+  update public.competitive_matches
+  set result_status = 'settled',
+      settled_at = clock_timestamp()
+  where id = p_match_id;
+
+  return jsonb_build_object('status', 'settled');
+end;
+$$;
+
 revoke all on function public.get_player_progress() from public, anon;
 revoke all on function public.start_reward_match(text) from public, anon;
 revoke all on function public.finish_reward_match(uuid) from public, anon;
+revoke all on function public.get_competitive_profile() from public, anon;
+revoke all on function public.get_competitive_leaderboard() from public, anon;
+revoke all on function public.start_competitive_match(uuid) from public, anon;
+revoke all on function public.report_competitive_match_result(uuid, uuid) from public, anon;
 revoke all on function public.get_player_match_history() from public, anon;
 revoke all on function public.register_reward_match_replay(uuid) from public, anon;
 revoke all on function public.buy_reward_pack() from public, anon;
@@ -1111,6 +1322,10 @@ revoke all on function public.set_combat_block(boolean) from public, anon;
 grant execute on function public.get_player_progress() to authenticated;
 grant execute on function public.start_reward_match(text) to authenticated;
 grant execute on function public.finish_reward_match(uuid) to authenticated;
+grant execute on function public.get_competitive_profile() to authenticated;
+grant execute on function public.get_competitive_leaderboard() to authenticated;
+grant execute on function public.start_competitive_match(uuid) to authenticated;
+grant execute on function public.report_competitive_match_result(uuid, uuid) to authenticated;
 grant execute on function public.get_player_match_history() to authenticated;
 grant execute on function public.register_reward_match_replay(uuid) to authenticated;
 grant execute on function public.buy_reward_pack() to authenticated;

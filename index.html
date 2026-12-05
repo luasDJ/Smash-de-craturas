@@ -197,6 +197,13 @@ body.training.touch #trainBar{margin-top:34px}
 .nickname-screen{z-index:1100}
 .online-status{min-height:18px;color:var(--mute);font-size:12px}
 .online-status.error{color:var(--p1)}
+.competitive-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.competitive-card{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:10px}
+.competitive-card h3{margin:0 0 8px;font:700 15px var(--display)}
+.competitive-card p{margin:5px 0;color:var(--mute);font-size:12px}
+.competitive-list{display:grid;gap:5px}
+.competitive-row{display:flex;justify-content:space-between;gap:8px;font-size:12px}
+.competitive-row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .online-chat{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 .online-chat-log{grid-column:1/-1;height:132px;overflow:auto;background:#10141d;border:1px solid var(--line);border-radius:4px;padding:8px;font-size:12px}
 .online-chat-log div{margin-bottom:4px;overflow-wrap:anywhere}
@@ -309,6 +316,7 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
     <div class="startrow">
       <button id="go">¡Combatir!</button>
       <button type="button" class="ghost" id="onlineMatchmake">Combate en línea</button>
+      <button type="button" class="ghost" id="onlineCompetitive">Combate competitivo</button>
       <button type="button" class="ghost" id="onlineReady" hidden>Estoy listo</button>
       <button type="button" class="ghost" id="onlineStart" hidden>Iniciar combate</button>
       <button type="button" class="ghost" id="onlineLeave" hidden>Salir de la sala</button>
@@ -332,6 +340,16 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
     <section class="online-panel" aria-label="Combate y chat online">
       <div class="online-head">
         <h2>Combate online</h2>
+      </div>
+      <div class="competitive-panel">
+        <div class="competitive-card">
+          <h3>Tu rango competitivo</h3>
+          <p id="competitiveProfileStatus" role="status">Cargando clasificación…</p>
+        </div>
+        <div class="competitive-card">
+          <h3>Leaderboard competitivo</h3>
+          <div id="competitiveLeaderboard" class="competitive-list" aria-live="polite"></div>
+        </div>
       </div>
       <div class="online-actions">
         <button type="button" class="ghost" id="onlineCreate">Crear sala</button>
@@ -2538,7 +2556,14 @@ function frame(ts){
    for(let i=rings.length-1;i>=0;i--){const r=rings[i];r.t+=dt;if(r.t>=r.life)rings.splice(i,1);}
    for(let i=texts.length-1;i>=0;i--){const t=texts[i];t.life-=dt;if(t.life<=0)texts.splice(i,1);}}
   if(state!=='pause')updateCam(dt);
-  if(state==='over')window.rewards?.finishMatch();
+  if(state==='over'){
+   window.rewards?.finishMatch();
+   const onlineState=window.onlineBattle?.getState();
+   if(onlineState?.competitiveMatchId&&winner){
+    const winnerId=winner.p===0?onlineState.hostUserId:onlineState.guestUserId;
+    window.rewards?.finishCompetitiveMatch(winnerId);
+   }
+  }
   render();
  }
  for(const k in edge)edge[k]=false;touch.e={};
@@ -2638,10 +2663,15 @@ requestAnimationFrame(frame);
   let matchmakingTicket = null
   let matchmakingStarted = false
   let matchmakingStarting = false
+  let matchmakingCompetitive = false
+  let matchmakingConnectionTimer = null
   let onlineRole = null
   let onlineCode = ''
+  let onlineCompetitive = false
+  let onlineCompetitiveMatchId = null
   let onlineAutoStart = false
   let onlineAutoStartTimer = null
+  let onlineHostPresenceTimer = null
   let onlineBattleStarted = false
   let onlineGuestId = null
   let onlineHostId = null
@@ -2707,6 +2737,7 @@ requestAnimationFrame(frame);
     const canStart = onlineRole === 'host' && Boolean(onlineGuestId)
     document.querySelector('#onlineStart').disabled = Boolean(websiteBlockStatus?.combat_blocked) || !canStart
     document.querySelector('#onlineMatchmake').disabled = Boolean(websiteBlockStatus?.combat_blocked)
+    document.querySelector('#onlineCompetitive').disabled = Boolean(websiteBlockStatus?.combat_blocked)
   }
 
   const renderCombatBlockStatus = (status) => {
@@ -2807,6 +2838,49 @@ requestAnimationFrame(frame);
     }
   }
 
+  const competitiveRank = (points) => {
+    if (points >= 900) return 'Diamante'
+    if (points >= 500) return 'Platino'
+    if (points >= 250) return 'Oro'
+    if (points >= 100) return 'Plata'
+    return 'Bronce'
+  }
+
+  const loadCompetitiveData = async () => {
+    const profileStatus = document.querySelector('#competitiveProfileStatus')
+    const leaderboard = document.querySelector('#competitiveLeaderboard')
+    try {
+      const [{ data: profile, error: profileError }, { data: entries, error: leaderboardError }] = await Promise.all([
+        supabase.rpc('get_competitive_profile'),
+        supabase.rpc('get_competitive_leaderboard')
+      ])
+      if (profileError) throw profileError
+      if (leaderboardError) throw leaderboardError
+      const points = Number(profile?.points) || 0
+      const rank = competitiveRank(points)
+      profileStatus.textContent = `${rank} · ${points} puntos · ${Number(profile?.matches_played) || 0} combates`
+      leaderboard.replaceChildren()
+      for (const [index, player] of (entries || []).entries()) {
+        const row = document.createElement('div')
+        row.className = 'competitive-row'
+        const name = document.createElement('span')
+        name.textContent = `${index + 1}. ${player.nickname || 'Jugador'} · ${competitiveRank(Number(player.points) || 0)}`
+        const score = document.createElement('b')
+        score.textContent = `${Number(player.points) || 0} pts`
+        row.append(name, score)
+        leaderboard.append(row)
+      }
+      if (!entries?.length) {
+        const empty = document.createElement('p')
+        empty.textContent = 'Aún no hay jugadores clasificados.'
+        leaderboard.append(empty)
+      }
+    } catch (error) {
+      profileStatus.textContent = 'No se pudo cargar el competitivo. Ejecuta supabase/rewards.sql.'
+      console.error('No se pudo cargar el competitivo:', error.message)
+    }
+  }
+
   const clearAdminAbuseNotice = () => {
     activeAdminAbuseId = null
     window.adminAbuseEventActive = false
@@ -2834,10 +2908,14 @@ requestAnimationFrame(frame);
     matchmakingChannel = null
     onlineRole = null
     onlineCode = ''
+    onlineCompetitive = false
+    onlineCompetitiveMatchId = null
     onlineAutoStart = false
     onlineBattleStarted = false
     if (onlineAutoStartTimer !== null) clearTimeout(onlineAutoStartTimer)
     onlineAutoStartTimer = null
+    if (onlineHostPresenceTimer !== null) clearTimeout(onlineHostPresenceTimer)
+    onlineHostPresenceTimer = null
     onlineGuestId = null
     onlineHostId = null
     onlineGuestReady = false
@@ -2846,12 +2924,16 @@ requestAnimationFrame(frame);
     matchmakingTicket = null
     matchmakingStarted = false
     matchmakingStarting = false
+    matchmakingCompetitive = false
+    if (matchmakingConnectionTimer !== null) clearTimeout(matchmakingConnectionTimer)
+    matchmakingConnectionTimer = null
     document.body.classList.remove('online-game')
     document.querySelector('#onlineReady').hidden = true
     document.querySelector('#onlineStart').hidden = true
     document.querySelector('#onlineLeave').hidden = true
     updateOnlinePlayerNames()
     document.querySelector('#onlineMatchmake').textContent = 'Combate en línea'
+    document.querySelector('#onlineCompetitive').textContent = 'Combate competitivo'
     updateOnlineStartButton()
   }
 
@@ -2905,19 +2987,24 @@ requestAnimationFrame(frame);
   const roomCode = () => onlineCodeInput.value.trim().replace(/[^A-Za-z0-9]/g, '').toUpperCase()
 
   const leaveOnlineRoom = async () => {
-    if (onlineChannel) {
-      try {
-        await onlineChannel.send({ type: 'broadcast', event: 'leave', payload: { user: onlineName() } })
-      } catch (_) {}
-      await supabase.removeChannel(onlineChannel)
-    }
+    const channel = onlineChannel
     onlineChannel = null
+    if (channel) {
+      try {
+        await channel.send({ type: 'broadcast', event: 'leave', payload: { user: onlineName() } })
+      } catch (_) {}
+      await supabase.removeChannel(channel)
+    }
     onlineRole = null
     onlineCode = ''
+    onlineCompetitive = false
+    onlineCompetitiveMatchId = null
     onlineAutoStart = false
     onlineBattleStarted = false
     if (onlineAutoStartTimer !== null) clearTimeout(onlineAutoStartTimer)
     onlineAutoStartTimer = null
+    if (onlineHostPresenceTimer !== null) clearTimeout(onlineHostPresenceTimer)
+    onlineHostPresenceTimer = null
     onlinePendingInput = null
     onlineInputTimer = 0
     onlineSnapshotTimer = 0
@@ -2938,11 +3025,13 @@ requestAnimationFrame(frame);
     setOnlineStatus('Has salido de la sala.')
   }
 
-  const connectOnlineRoom = async (code, role, names = {}, autoStart = false) => {
+  const connectOnlineRoom = async (code, role, names = {}, autoStart = false, competitive = false) => {
     await stopMatchmaking()
     await leaveOnlineRoom()
     onlineCode = code
     onlineRole = role
+    onlineCompetitive = competitive
+    onlineCompetitiveMatchId = null
     onlineAutoStart = autoStart
     onlineBattleStarted = false
     onlineNames = {
@@ -2964,6 +3053,17 @@ requestAnimationFrame(frame);
     })
     const channel = onlineChannel
     const connectionReady = new Promise((resolve, reject) => {
+      let settled = false
+      const timeout = setTimeout(() => {
+        settle(new Error(`Realtime no confirmó la sala ${code} en 15 segundos. Comprueba que Broadcast y Presence estén habilitados y vuelve a intentarlo.`))
+      }, 15000)
+      const settle = (error) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timeout)
+        if (error) reject(error)
+        else resolve()
+      }
       channel
         .on('presence', { event: 'sync' }, () => syncRoomPresence())
         .on('broadcast', { event: 'chat' }, ({ payload }) => appendOnlineChat(payload.name, payload.text))
@@ -2983,7 +3083,11 @@ requestAnimationFrame(frame);
           if (onlineRole !== 'guest') return
           if (payload.hostName) onlineNames.host = cleanNickname(payload.hostName)
           if (payload.guestName) onlineNames.guest = cleanNickname(payload.guestName)
-          if (payload.hostId) onlineHostId = payload.hostId
+          if (payload.hostId) {
+            onlineHostId = payload.hostId
+            if (onlineHostPresenceTimer !== null) clearTimeout(onlineHostPresenceTimer)
+            onlineHostPresenceTimer = null
+          }
           if (payload.hostSelection) {
             onlineSelections.host = applyOnlineSelection(0, payload.hostSelection)
             if (!onlineSelections.host) return
@@ -3017,12 +3121,16 @@ requestAnimationFrame(frame);
             }
             if (onlineBattleStarted) return
             onlineBattleStarted = true
+            onlineCompetitive = Boolean(payload.competitive)
+            onlineCompetitiveMatchId = payload.competitiveMatchId || null
             window.beginOnlineBattle({
               role: 'guest',
               hostSelection: payload.hostSelection,
               guestSelection: payload.guestSelection,
               lives: payload.lives,
-              stage: payload.stage
+              stage: payload.stage,
+              competitive: onlineCompetitive,
+              competitiveMatchId: onlineCompetitiveMatchId
             })
           }
         })
@@ -3048,13 +3156,25 @@ requestAnimationFrame(frame);
           }
         })
         .subscribe(async (status) => {
+          if (onlineChannel !== channel) return
           if (status === 'SUBSCRIBED') {
+            if (settled) return
             try {
               document.querySelector('#onlineLeave').hidden = false
               const presenceStatus = await channel.track(roomPresencePayload())
               if (presenceStatus !== 'ok') throw new Error(`Presence devolvió el estado ${presenceStatus}.`)
+              if (settled || onlineChannel !== channel) return
               if (role === 'guest') {
                 window.onlineBattle?.updateSelection('guest', window.onlineSelection.get(1))
+                if (!onlineHostId) {
+                  onlineHostPresenceTimer = setTimeout(() => {
+                    onlineHostPresenceTimer = null
+                    if (onlineChannel !== channel || onlineRole !== 'guest' || onlineHostId) return
+                    void leaveOnlineRoom().then(() => {
+                      setOnlineStatus(`No se encontró una sala activa con el código ${code}. Comprueba el código y vuelve a intentarlo.`, true)
+                    })
+                  }, 15000)
+                }
                 setOnlineStatus(onlineAutoStart
                   ? `Conectado a ${onlineNames.host || 'la sala'}. El combate empieza en 8 segundos; elige criatura o espera.`
                   : `Conectado a ${onlineNames.host || 'la sala'}. Esperando al anfitrión.`)
@@ -3066,15 +3186,19 @@ requestAnimationFrame(frame);
               if (role === 'host' && onlineAutoStart && onlineGuestId && onlineAutoStartTimer !== null) {
                 setOnlineStatus(`Rival conectado: ${onlineNames.guest}. La partida empieza en 8 segundos; puedes elegir criatura o iniciar antes.`)
               }
-              resolve()
+              settle()
             } catch (error) {
-              reject(error)
+              settle(error)
             }
           }
           if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
             const error = new Error(`No se pudo conectar con Realtime (${status}) para la sala ${code}.`)
             setOnlineStatus(error.message, true)
-            reject(error)
+            if (settled) {
+              void leaveOnlineRoom().then(() => setOnlineStatus(error.message, true))
+            } else {
+              settle(error)
+            }
           }
         })
     })
@@ -3084,6 +3208,8 @@ requestAnimationFrame(frame);
       if (onlineChannel === channel) {
         onlineChannel = null
         onlineRole = null
+        onlineCompetitive = false
+        onlineCompetitiveMatchId = null
         await supabase.removeChannel(channel)
         document.querySelector('#onlineLeave').hidden = true
         updateOnlinePlayerNames()
@@ -3127,15 +3253,27 @@ requestAnimationFrame(frame);
       hostSelection: onlineSelections.host,
       guestSelection: onlineSelections.guest,
       lives,
-      stage: stage === '3' ? 3 : +stage || 0
+      stage: stage === '3' ? 3 : +stage || 0,
+      competitive: onlineCompetitive,
+      competitiveMatchId: null
     }
     try {
+      if (onlineCompetitive) {
+        const { data: matchId, error } = await supabase.rpc('start_competitive_match', {
+          opponent_user_id: onlineGuestId
+        })
+        if (error) throw error
+        if (!matchId) throw new Error('Supabase no devolvió el identificador de la partida competitiva.')
+        onlineCompetitiveMatchId = matchId
+        payload.competitiveMatchId = matchId
+      }
       const status = await onlineChannel.send({ type: 'broadcast', event: 'start', payload })
       if (status !== 'ok') throw new Error(`Broadcast devolvió el estado ${status}.`)
       window.beginOnlineBattle({ role: 'host', ...payload })
       return true
     } catch (error) {
       onlineBattleStarted = false
+      onlineCompetitiveMatchId = null
       setOnlineStatus(`No se pudo iniciar el combate online: ${error.message}`, true)
       console.error('No se pudo iniciar el combate online:', error.message)
       return false
@@ -3198,6 +3336,8 @@ requestAnimationFrame(frame);
       return
     }
     onlineHostId = opponent.userId
+    if (onlineHostPresenceTimer !== null) clearTimeout(onlineHostPresenceTimer)
+    onlineHostPresenceTimer = null
     onlineNames.host = cleanNickname(opponent.nickname) || 'Rival'
     if (opponent.selection) {
       onlineSelections.host = applyOnlineSelection(0, opponent.selection)
@@ -3228,14 +3368,17 @@ requestAnimationFrame(frame);
     matchmakingChannel = null
     matchmakingTicket = null
     matchmakingStarted = false
+    matchmakingCompetitive = false
     document.querySelector('#onlineMatchmake').textContent = 'Combate en línea'
+    document.querySelector('#onlineCompetitive').textContent = 'Combate competitivo'
     if (channel) await supabase.removeChannel(channel)
   }
 
   const attemptMatchmaking = async (channel) => {
     if (channel !== matchmakingChannel || matchmakingStarted || !matchmakingTicket) return
     const contenders = Object.values(channel.presenceState()).flat()
-      .filter((entry) => entry?.ticketId && entry.userId && Number.isFinite(entry.joinedAt))
+      .filter((entry) => entry?.ticketId && entry.userId && Number.isFinite(entry.joinedAt)
+        && Boolean(entry.competitive) === matchmakingCompetitive)
     const uniquePlayers = new Map()
     for (const entry of contenders) {
       const current = uniquePlayers.get(entry.userId)
@@ -3257,7 +3400,7 @@ requestAnimationFrame(frame);
     const partnerIndex = ownIndex % 2 === 0 ? ownIndex + 1 : ownIndex - 1
     const opponent = players[partnerIndex]
     if (!opponent) {
-      setOnlineStatus(`Buscando rival... (${players.length} jugador${players.length === 1 ? '' : 'es'} en cola)`)
+      setOnlineStatus(`${matchmakingCompetitive ? 'Buscando rival competitivo' : 'Buscando rival'}... (${players.length} jugador${players.length === 1 ? '' : 'es'} en cola)`)
       return
     }
 
@@ -3267,18 +3410,18 @@ requestAnimationFrame(frame);
     const code = `MM${host.ticketId}${guest.ticketId}`.toUpperCase()
     const role = ownIndex % 2 === 0 ? 'host' : 'guest'
     const names = { host: cleanNickname(host.nickname), guest: cleanNickname(guest.nickname) }
-    document.querySelector('#onlineMatchmake').textContent = 'Conectando...'
+    document.querySelector(matchmakingCompetitive ? '#onlineCompetitive' : '#onlineMatchmake').textContent = 'Conectando...'
     setOnlineStatus(`Rival encontrado: ${names[role === 'host' ? 'guest' : 'host']}. Conectando...`)
     try {
       await stopMatchmaking()
-      await connectOnlineRoom(code, role, names, true)
+      await connectOnlineRoom(code, role, names, true, Boolean(host.competitive))
     } catch (error) {
       setOnlineStatus(`No se pudo completar el emparejamiento: ${error.message}`, true)
       console.error('No se pudo completar el emparejamiento online:', error.message)
     }
   }
 
-  const startMatchmaking = async () => {
+  const startMatchmaking = async (competitive = false) => {
     if (matchmakingStarting || matchmakingChannel) return
     if (window.combatBlocked) {
       setOnlineStatus('El combate está bloqueado por administración.', true)
@@ -3295,24 +3438,35 @@ requestAnimationFrame(frame);
         ticketId: randomToken(),
         userId: window.currentLogin.id,
         nickname: onlineName(),
-        joinedAt: Date.now()
+        joinedAt: Date.now(),
+        competitive
       }
       const channel = supabase.channel('smash-global-matchmaking', {
         config: { broadcast: { self: false }, presence: { key: ticket.ticketId } }
       })
       matchmakingTicket = ticket
       matchmakingChannel = channel
-      document.querySelector('#onlineMatchmake').textContent = 'Cancelar búsqueda'
-      setOnlineStatus('Conectando con el matchmaking...')
+      matchmakingCompetitive = competitive
+      matchmakingConnectionTimer = setTimeout(() => {
+        if (matchmakingChannel !== channel) return
+        void stopMatchmaking().then(() => {
+          setOnlineStatus('Realtime no conectó con el matchmaking en 15 segundos. Comprueba que Broadcast y Presence estén habilitados.', true)
+        })
+      }, 15000)
+      document.querySelector(competitive ? '#onlineCompetitive' : '#onlineMatchmake').textContent =
+        competitive ? 'Cancelar competitivo' : 'Cancelar búsqueda'
+      setOnlineStatus(competitive ? 'Conectando con el matchmaking competitivo...' : 'Conectando con el matchmaking...')
       channel
         .on('presence', { event: 'sync' }, () => { void attemptMatchmaking(channel) })
         .subscribe(async (status) => {
           if (matchmakingChannel !== channel) return
           if (status === 'SUBSCRIBED') {
+            if (matchmakingConnectionTimer !== null) clearTimeout(matchmakingConnectionTimer)
+            matchmakingConnectionTimer = null
             try {
               const presenceStatus = await channel.track(ticket)
               if (presenceStatus !== 'ok') throw new Error(`Presence devolvió el estado ${presenceStatus}.`)
-              setOnlineStatus('Buscando rival...')
+              setOnlineStatus(competitive ? 'Buscando rival competitivo...' : 'Buscando rival...')
               await attemptMatchmaking(channel)
             } catch (error) {
               await stopMatchmaking()
@@ -3341,6 +3495,21 @@ requestAnimationFrame(frame);
       await stopMatchmaking()
       setOnlineStatus(`No se pudo buscar rival: ${error.message}`, true)
       console.error('No se pudo iniciar el matchmaking:', error.message)
+    }
+  })
+
+  document.querySelector('#onlineCompetitive').addEventListener('click', async () => {
+    if (matchmakingChannel) {
+      await stopMatchmaking()
+      setOnlineStatus('Búsqueda cancelada.')
+      return
+    }
+    try {
+      await startMatchmaking(true)
+    } catch (error) {
+      await stopMatchmaking()
+      setOnlineStatus(`No se pudo buscar rival competitivo: ${error.message}`, true)
+      console.error('No se pudo iniciar el matchmaking competitivo:', error.message)
     }
   })
 
@@ -3410,7 +3579,14 @@ requestAnimationFrame(frame);
   })
 
   window.onlineBattle = {
-    getState: () => ({ role: onlineRole, code: onlineCode }),
+    getState: () => ({
+      role: onlineRole,
+      code: onlineCode,
+      competitive: onlineCompetitive,
+      competitiveMatchId: onlineCompetitiveMatchId,
+      hostUserId: onlineHostId,
+      guestUserId: onlineRole === 'host' ? onlineGuestId : window.currentLogin?.id
+    }),
     updateSelection: (role, selection) => {
       if (!onlineChannel) return
       if (role === 'host') onlineSelections.host = selection
@@ -3617,6 +3793,7 @@ requestAnimationFrame(frame);
     app.hidden = false
     renderWebsiteBlockStatus(websiteBlockStatus)
     await loadProgress()
+    await loadCompetitiveData()
     await loadAdminPanel()
     await loadBugFinderPanel()
     await loadMatchHistory()
@@ -3726,7 +3903,7 @@ requestAnimationFrame(frame);
   const discardMatchRecording = () => {
     const recording = activeMatchRecording
     activeMatchRecording = null
-    if (recording?.recorder.state !== 'inactive') recording.recorder.stop()
+    if (recording && recording.recorder.state !== 'inactive') recording.recorder.stop()
   }
 
   const uploadMatchRecording = async (matchId, blob) => {
@@ -3784,9 +3961,37 @@ requestAnimationFrame(frame);
     }
   }
 
+  let reportedCompetitiveMatchId = null
+  const finishCompetitiveMatch = async (winnerId) => {
+    const { competitiveMatchId } = window.onlineBattle?.getState() || {}
+    if (!competitiveMatchId || !winnerId || reportedCompetitiveMatchId === competitiveMatchId) return
+    reportedCompetitiveMatchId = competitiveMatchId
+    try {
+      const { data, error } = await supabase.rpc('report_competitive_match_result', {
+        p_match_id: competitiveMatchId,
+        p_winner_id: winnerId
+      })
+      if (error) throw error
+      if (data?.status === 'settled') {
+        setRewardNote('Resultado competitivo confirmado por ambos jugadores. La clasificación se ha actualizado.')
+        await loadCompetitiveData()
+      } else if (data?.status === 'disputed') {
+        setRewardNote('El resultado no coincide entre jugadores; no se han otorgado puntos.', true)
+      } else {
+        setRewardNote('Resultado enviado. Esperando la confirmación del rival.')
+        setTimeout(() => { void loadCompetitiveData() }, 2500)
+      }
+    } catch (error) {
+      reportedCompetitiveMatchId = null
+      setRewardNote(`No se pudo registrar el resultado competitivo: ${error.message}`, true)
+      console.error('No se pudo registrar el resultado competitivo:', error.message)
+    }
+  }
+
   window.rewards = {
     beginMatch,
     finishMatch,
+    finishCompetitiveMatch,
     discardMatchRecording,
     notify: (message) => setRewardNote(message)
   }
