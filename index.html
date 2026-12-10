@@ -124,8 +124,6 @@ body.training.touch #trainBar{margin-top:34px}
 @keyframes vshake{25%{transform:translateX(-8px)}50%{transform:translateX(7px)}75%{transform:translateX(-4px)}}
 @media(prefers-reduced-motion:reduce){.vault.shake{animation:none}}
 .auth-screen{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,8,14,.96);backdrop-filter:blur(10px)}
-.banned-screen{z-index:1400}
-.banned-icon{width:58px;height:58px;margin:0 auto 14px;display:grid;place-items:center;border:1px solid #74463f;border-radius:50%;background:#34211f;color:var(--p1);font:700 30px var(--display)}
 .auth-card{width:min(100%,420px);background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:8px;padding:24px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.45)}
 .auth-card h2{font-family:var(--display);font-size:28px;margin:0 0 6px}
 .auth-card p{color:var(--mute);margin:0 0 18px}
@@ -190,17 +188,19 @@ body.training.touch #trainBar{margin-top:34px}
 .website-block-card button{background:#bd8cff;color:#17120a;border:0;border-radius:5px;padding:10px 14px;font:700 14px var(--body);cursor:pointer}
 .website-block-card button+button{margin-left:8px}
 .website-block-status{color:var(--mute);font-size:12px}
+.website-block-card .maintenance-title{color:#e3c9ff}
+.maintenance-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:18px}
+.maintenance-actions button{margin:0!important}
+.maintenance-actions #websiteExit{background:var(--panel2);color:var(--fg);border:1px solid var(--line)}
+.maintenance-actions #websiteTrailer{background:#bd8cff;color:#17120a}
+.website-trailer-screen{position:fixed;inset:0;z-index:1400;display:grid;place-items:center;padding:16px;background:rgba(5,8,14,.96)}
+.website-trailer-card{width:min(960px,calc(100vw - 32px));padding:16px;background:var(--panel);border:2px solid #bd8cff;border-radius:10px;box-shadow:0 24px 80px #000c}
+.website-trailer-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.website-trailer-head h2{margin:0;font:700 clamp(20px,4vw,32px) var(--display);color:#e3c9ff}
+.website-trailer-head button{border:1px solid var(--line);border-radius:5px;background:var(--panel2);color:var(--fg);padding:8px 12px;font:700 13px var(--body);cursor:pointer}
+#websiteTrailerCanvas{display:block;width:100%;aspect-ratio:16/9;background:#080b12;border:1px solid var(--line);border-radius:8px}
+#websiteTrailerVideo{display:block;width:100%;max-height:70vh;aspect-ratio:16/9;background:#080b12;border:1px solid var(--line);border-radius:8px}
 .online-panel{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--p2);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:10px}
-.online-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,240px);gap:14px;align-items:start}
-.online-main{min-width:0;display:grid;gap:10px}
-.online-roster{min-width:0;border-left:1px solid var(--line);padding-left:14px}
-.online-roster-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.online-roster-head h3{margin:0;font:700 15px var(--display)}
-.online-roster-count{min-width:24px;padding:1px 7px;border-radius:10px;background:#233b36;color:#a8e8c4;text-align:center;font-size:11px;font-weight:700}
-.online-roster-status{margin:5px 0;color:var(--mute);font-size:11px}
-#onlinePlayersList{display:grid;gap:5px;max-height:240px;overflow:auto;margin:8px 0 0;padding:0;list-style:none}
-#onlinePlayersList li{overflow-wrap:anywhere;padding:5px 7px;border-left:2px solid var(--p2);background:var(--panel2);font-size:12px}
-@media(max-width:760px){.online-layout{grid-template-columns:1fr}.online-roster{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}#onlinePlayersList{max-height:160px}}
 .online-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .online-head h2{font:700 20px var(--display);margin:0}
 .online-actions{display:flex;gap:8px;flex-wrap:wrap}
@@ -245,14 +245,77 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
 #gameOverActions{position:fixed;top:max(58px,calc(env(safe-area-inset-top,0px) + 52px));left:50%;transform:translateX(-50%);z-index:8}
 #gameOverActions[hidden]{display:none}
 #gameOverMenu{background:var(--accent);border:1px solid var(--accent);border-radius:5px;padding:8px 14px;color:#17120a;font:700 14px var(--display);cursor:pointer;box-shadow:0 3px 14px #0009}
+
+/* Interfaz arcade inspirada en la pantalla principal de ESTE2. */
+#app{max-width:1120px}
+#appHeader{text-align:left}
+#appHeader h1{font-family:var(--display);font-size:clamp(30px,5vw,44px);letter-spacing:.02em;text-transform:uppercase}
+#appHeader p{max-width:70ch}
+#menu{gap:18px!important}
+#menu>.players{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.pl{position:relative;border-radius:8px;border-top-width:3px;padding:16px;background:linear-gradient(155deg,var(--panel),#111521)}
+.pl h2{font-family:var(--display);font-size:20px;text-transform:uppercase}
+.grid{grid-template-columns:repeat(5,minmax(52px,1fr));gap:6px}
+.card{min-height:94px;border-radius:6px;padding:5px 3px 6px;background:linear-gradient(160deg,var(--panel2),#121724);transition:.14s ease}
+.card:hover{transform:translateY(-2px);border-color:var(--c,#2b3348)}
+.card canvas{max-width:72px}
+.card.on{outline:2px solid var(--c);outline-offset:1px;background:linear-gradient(160deg,#293149,#171b28)}
+.skins{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sk{min-height:38px;border-radius:6px}
+.info{min-height:136px;border:1px solid rgba(255,255,255,.035)}
+.startrow{display:grid;grid-template-columns:minmax(180px,auto) repeat(3,minmax(150px,1fr));gap:12px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(150deg,#171d29,#10141d)}
+.startrow>#go{grid-row:1/3;min-height:74px;padding:16px 34px;font-size:24px;border-radius:10px;box-shadow:0 6px 0 #9b681d}
+.startrow .seg{justify-content:flex-start;border:0;gap:8px;overflow:visible}
+.startrow .seg button{border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-family:var(--display);font-weight:700}
+.startrow .seg button.on{border-color:var(--accent);box-shadow:0 0 0 2px rgba(255,178,61,.12)}
+#stageSeg button{text-indent:0}#stageSeg{display:flex;flex-wrap:wrap;gap:10px;border:0;overflow:visible}
+#stageSeg button{width:160px;height:96px;border-radius:10px;border:2px solid rgba(255,255,255,.15);color:#fff;font:700 16px var(--display);text-transform:uppercase;text-shadow:0 2px 3px #000;display:flex;align-items:flex-end;justify-content:center;padding:0 6px 12px;overflow:hidden;cursor:pointer;background:linear-gradient(180deg,var(--a,#333),var(--b,#555));position:relative;isolation:isolate}
+#stageSeg button.on{border-color:#fff;box-shadow:0 0 0 3px var(--accent)}
+#stageSeg button.on::after{content:'  ✔'}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.mods .mod{min-height:78px;border-radius:8px;border-width:2px;font:700 14px var(--display);text-transform:uppercase;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.mods .mod.on::before{content:'ACTIVADO';display:block;font:700 10px var(--body);color:var(--accent);letter-spacing:.08em}
+.mods .mod:not(.on)::before{content:'APAGADO';display:block;font:700 10px var(--body);color:var(--mute);letter-spacing:.08em}
+.mods> b{display:none}
+.online-panel,.reward-panel,.admin-panel{border-radius:8px}
+.online-head h2,.reward-head h2{font-family:var(--display);text-transform:uppercase}
+.competitive-card{border-radius:7px}
+.keys div{border-radius:8px;background:linear-gradient(150deg,var(--panel),#11151f)}
+@media(max-width:820px){
+ #menu>.players{grid-template-columns:1fr}
+ .startrow{grid-template-columns:1fr 1fr}
+ .startrow>#go{grid-row:auto;grid-column:1/-1}
+ .grid{grid-template-columns:repeat(4,minmax(52px,1fr))}
+ #stageSeg button{width:calc(50% - 5px);max-width:190px;height:112px}
+}
+@media(max-width:520px){
+ .startrow{grid-template-columns:1fr}
+ .grid{grid-template-columns:repeat(3,minmax(48px,1fr))}
+ #stageSeg button{width:100%;max-width:none}
+}
 </style>
 
 <section id="websiteBlockScreen" class="website-block-screen" role="alert" aria-live="assertive">
   <div class="website-block-card">
-    <h1 id="websiteBlockTitle">Comprobando el estado de la web…</h1>
+    <h1 id="websiteBlockTitle" class="maintenance-title">Comprobando el estado de la web…</h1>
     <p id="websiteBlockReason">Conectando con el servidor.</p>
-    <button id="websiteAdminAccess" type="button" hidden>Acceso de administración</button>
-    <button id="websiteRetry" type="button" hidden>Reintentar</button>
+    <div class="maintenance-actions">
+      <button id="websiteExit" type="button" hidden>Salir de la web</button>
+      <button id="websiteTrailer" type="button" hidden>Ver tráiler</button>
+      <button id="websiteAdminAccess" type="button" hidden>Acceso de administración</button>
+      <button id="websiteRetry" type="button" hidden>Reintentar</button>
+    </div>
+  </div>
+</section>
+
+<section id="websiteTrailerScreen" class="website-trailer-screen" role="dialog" aria-modal="true" aria-label="Tráiler de Brawl de Criaturas" hidden>
+  <div class="website-trailer-card">
+    <div class="website-trailer-head">
+      <h2>TRÁILER DE ACTUALIZACIÓN</h2>
+      <button id="websiteTrailerClose" type="button">Cerrar</button>
+    </div>
+    <video id="websiteTrailerVideo" controls preload="metadata" hidden></video>
+    <canvas id="websiteTrailerCanvas" width="960" height="540"></canvas>
   </div>
 </section>
 
@@ -276,15 +339,6 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
     </form>
     <button type="button" id="authGuest" class="guest">Continuar como invitado</button>
     <p id="authMessage" class="auth-message" role="status"></p>
-  </div>
-</section>
-
-<section id="bannedScreen" class="auth-screen banned-screen" role="alertdialog" aria-modal="true" aria-labelledby="bannedTitle" aria-describedby="bannedMessage" hidden>
-  <div class="auth-card">
-    <div class="banned-icon" aria-hidden="true">!</div>
-    <h2 id="bannedTitle">Usuario baneado</h2>
-    <p id="bannedMessage">Esta cuenta no puede acceder al juego porque ha sido baneada por administración.</p>
-    <button type="button" id="bannedDismiss" class="primary">Entendido</button>
   </div>
 </section>
 
@@ -364,6 +418,7 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
       <span id="onlineStatus" class="online-status" role="status" aria-live="polite">Crea una sala o busca rival automáticamente.</span>
       <span id="combatBlockNotice" class="admin-status" role="status" hidden>El combate está bloqueado por administración.</span>
       <label id="livesOpt">Vidas <select id="lives"><option>2</option><option selected>3</option><option>5</option></select></label>
+      <label id="cpuLevelOpt">Nivel CPU <select id="cpuLevel"><option value="0.25">Muy fácil</option><option value="0.5">Fácil</option><option value="1" selected>Normal</option><option value="1.25">Difícil</option></select></label>
       <span class="seg" id="modeSeg" style="--c:var(--accent)"></span>
       <label id="vBallOpt" hidden>Juego <select id="vBall"><option value="ball">Pelota gigante</option><option value="bomb">Bomba con mecha</option></select></label>
       <label id="vPtsOpt" hidden>A <select id="vPts"><option>3</option><option selected>5</option><option>7</option><option>11</option></select> puntos</label>
@@ -382,34 +437,25 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
       <div class="online-head">
         <h2>Combate online</h2>
       </div>
-      <div class="online-layout">
-        <div class="online-main">
-          <div class="competitive-panel">
-            <div class="competitive-card">
-              <h3>Tu rango competitivo</h3>
-              <p id="competitiveProfileStatus" role="status">Cargando clasificación…</p>
-            </div>
-            <div class="competitive-card">
-              <h3>Leaderboard competitivo</h3>
-              <div id="competitiveLeaderboard" class="competitive-list" aria-live="polite"></div>
-            </div>
-          </div>
-          <div class="online-actions">
-            <button type="button" class="ghost" id="onlineCreate">Crear sala</button>
-            <input id="onlineCode" maxlength="40" autocomplete="off" aria-label="Código de sala" placeholder="CÓDIGO">
-            <button type="button" class="ghost" id="onlineJoin">Unirse</button>
-          </div>
-          <div class="online-chat">
-            <div id="onlineChatLog" class="online-chat-log" role="log" aria-live="polite"></div>
-            <input id="onlineChatInput" maxlength="180" autocomplete="off" placeholder="Escribe al rival…">
-            <button type="button" class="ghost" id="onlineChatSend">Enviar</button>
-          </div>
+      <div class="competitive-panel">
+        <div class="competitive-card">
+          <h3>Tu rango competitivo</h3>
+          <p id="competitiveProfileStatus" role="status">Cargando clasificación…</p>
         </div>
-        <aside class="online-roster" aria-label="Jugadores en línea">
-          <div class="online-roster-head"><h3>Jugadores en línea</h3><span id="onlinePlayersCount" class="online-roster-count">0</span></div>
-          <p id="onlinePlayersStatus" class="online-roster-status" role="status">Conectando…</p>
-          <ul id="onlinePlayersList" aria-live="polite"></ul>
-        </aside>
+        <div class="competitive-card">
+          <h3>Leaderboard competitivo</h3>
+          <div id="competitiveLeaderboard" class="competitive-list" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="online-actions">
+        <button type="button" class="ghost" id="onlineCreate">Crear sala</button>
+        <input id="onlineCode" maxlength="40" autocomplete="off" aria-label="Código de sala" placeholder="CÓDIGO">
+        <button type="button" class="ghost" id="onlineJoin">Unirse</button>
+      </div>
+      <div class="online-chat">
+        <div id="onlineChatLog" class="online-chat-log" role="log" aria-live="polite"></div>
+        <input id="onlineChatInput" maxlength="180" autocomplete="off" placeholder="Escribe al rival…">
+        <button type="button" class="ghost" id="onlineChatSend">Enviar</button>
       </div>
     </section>
     <div class="keys">
@@ -516,10 +562,21 @@ body.touch.online-game .online-game-chat{bottom:210px;width:min(280px,calc(100vw
         <div id="websiteBlockAdminStatus" class="website-block-status"></div>
         <form id="websiteBlockForm" class="admin-form">
           <label>Acción<select id="websiteBlockAction"><option value="block">Bloquear la web</option><option value="unblock">Desbloquear la web</option></select></label>
-          <label>Motivo visible para todos<textarea id="websiteBlockReasonInput" maxlength="300" placeholder="Escribe el motivo del bloqueo"></textarea></label>
+          <label>Motivo visible<textarea id="websiteBlockReasonInput" maxlength="300" placeholder="Escribe el motivo del bloqueo"></textarea></label>
           <button type="submit">Aplicar cambio</button>
         </form>
         <div id="websiteBlockStatus" class="admin-status" role="status"></div>
+      </div>
+      <div class="admin-block">
+        <h3>Actualización de la web</h3>
+        <p>Activa una pantalla de actualización sin confundirla con el bloqueo global. Los jugadores podrán ver el tráiler o salir.</p>
+        <form id="websiteUpdateForm" class="admin-form">
+          <label>Acción<select id="websiteUpdateAction"><option value="start">Iniciar actualización</option><option value="finish">Finalizar actualización</option></select></label>
+          <label>Mensaje visible<textarea id="websiteUpdateReason" maxlength="300" placeholder="Estamos instalando una actualización y volveremos pronto." required></textarea></label>
+          <label>Tráiler MP4, WEBM u OGV (máximo 100 MB)<input id="websiteUpdateTrailer" type="file" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv"></label>
+          <button type="submit">Aplicar actualización</button>
+        </form>
+        <div id="websiteUpdateStatus" class="admin-status" role="status"></div>
       </div>
     </section>
   </section>
@@ -593,6 +650,57 @@ function recolor(base,th,hue){
   out[key]=hsl2hex(nh,Math.max(0,Math.min(1,Math.max(hsl[1],mins)*th.s)),Math.max(.07,Math.min(.95,hsl[2]*th.l)));}
  return out;}
 const rnd=(a,b)=>a+Math.random()*(b-a);
+
+/* ===================== REALISMO: texturas procedurales, luz y postprocesado ===================== */
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function noiseCanvas(n,oct,seed,contrast){
+ const r=rng(seed),c=mkCanvas(n,n),g=c.getContext('2d'),id=g.createImageData(n,n),d=id.data,acc=new Float32Array(n*n);let amp=1,tot=0;
+ for(let o=0;o<oct;o++){const gs=4<<o;if(gs>n)break;const grid=new Float32Array(gs*gs);for(let i=0;i<grid.length;i++)grid[i]=r();
+  for(let y=0;y<n;y++){const fy=y/n*gs,y0=Math.floor(fy),ty=fy-y0,sy=ty*ty*(3-2*ty),y1=(y0+1)%gs;
+   for(let x=0;x<n;x++){const fx=x/n*gs,x0=Math.floor(fx),tx=fx-x0,sx=tx*tx*(3-2*tx),x1=(x0+1)%gs,a=grid[y0*gs+x0],b=grid[y0*gs+x1],cc=grid[y1*gs+x0],dd=grid[y1*gs+x1],top=a+(b-a)*sx,bot=cc+(dd-cc)*sx;acc[y*n+x]+=amp*(top+(bot-top)*sy);}}
+  tot+=amp;amp*=.55;}
+ for(let i=0;i<n*n;i++){const v=128+(acc[i]/tot-.5)*255*contrast;d[i*4]=d[i*4+1]=d[i*4+2]=v;d[i*4+3]=255;}
+ g.putImageData(id,0,0);return c;}
+let FURC=null,ROCKC=null;
+function wrapDraw(n,x,y,m,fn){for(const ox of(x<m?[0,n]:x>n-m?[0,-n]:[0]))for(const oy of(y<m?[0,n]:y>n-m?[0,-n]:[0]))fn(x+ox,y+oy);}
+function furTex(){if(FURC)return FURC;const n=128,c=noiseCanvas(n,6,7,1.1),g=c.getContext('2d'),R=rng(99);g.lineCap='round';
+ for(let i=0;i<2600;i++){const x=R()*n,y=R()*n,l=1.5+R()*3.8,a=1.75+(R()-.5)*.7,col=R()<.5?'rgba(255,255,255,.22)':'rgba(0,0,0,.28)',w=.45+R()*.5;
+  wrapDraw(n,x,y,6,(px,py)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(px,py);g.lineTo(px+Math.cos(a)*l,py+Math.sin(a)*l);g.stroke();});}
+ for(let i=0;i<700;i++){const x=R()*n,y=R()*n;g.fillStyle=R()<.5?'rgba(255,255,255,.18)':'rgba(0,0,0,.2)';g.fillRect(x,y,1,1);}
+ return FURC=c;}
+function rockTex(){if(ROCKC)return ROCKC;const n=256,c=noiseCanvas(n,7,3,1.7),g=c.getContext('2d'),R=rng(5);g.lineCap='round';
+ for(let i=0;i<140;i++){let x=R()*n,y=R()*n;const pts=[x,y];for(let j=0;j<4;j++){x+=(R()-.5)*12;y+=(R()-.5)*12;pts.push(x,y);}
+  g.strokeStyle='rgba(0,0,0,'+(.2+R()*.3).toFixed(2)+')';g.lineWidth=.5+R()*.9;g.beginPath();for(let j=0;j<pts.length;j+=2)g.lineTo(pts[j],pts[j+1]);g.stroke();
+  g.strokeStyle='rgba(255,255,255,.14)';g.beginPath();for(let j=0;j<pts.length;j+=2)g.lineTo(pts[j]+.8,pts[j+1]+.8);g.stroke();}
+ for(let i=0;i<2600;i++){const x=R()*n,y=R()*n,s=R()<.85?1:2;g.fillStyle=R()<.5?'rgba(255,255,255,.22)':'rgba(0,0,0,.3)';g.fillRect(x,y,s,s);}
+ return ROCKC=c;}
+function makeCloud(R,dark){const w=520,h=230,c=mkCanvas(w,h),g=c.getContext('2d');
+ for(let i=0;i<38;i++){const u=.12+R()*.76,x=u*w,arch=Math.sin(Math.PI*(u-.12)/.76),r=(26+R()*50)*(.55+arch*.6),y=h*.7-arch*h*.28*(.5+R()*.6)+R()*10;
+  const rg=g.createRadialGradient(x-r*.25,y-r*.35,r*.08,x,y,r);
+  if(dark){rg.addColorStop(0,'rgba(110,88,84,.85)');rg.addColorStop(.6,'rgba(55,38,36,.7)');rg.addColorStop(1,'rgba(35,22,22,0)');}
+  else{rg.addColorStop(0,'rgba(255,255,255,1)');rg.addColorStop(.55,'rgba(242,247,255,.9)');rg.addColorStop(1,'rgba(225,236,252,0)');}
+  g.fillStyle=rg;g.beginPath();g.arc(x,y,r,0,6.3);g.fill();}
+ g.globalCompositeOperation='source-atop';const gr=g.createLinearGradient(0,h*.2,0,h*.9);
+ gr.addColorStop(0,dark?'rgba(255,140,60,.3)':'rgba(255,250,235,0)');gr.addColorStop(1,dark?'rgba(10,5,5,.6)':'rgba(118,140,186,.6)');g.fillStyle=gr;g.fillRect(0,0,w,h);
+ return c;}
+let MSK=null,RIM=null;
+function realFx(g,cv,ppu,flip){
+ const w=cv.width,h=cv.height;let st=null;try{if(state!=='menu'&&state!=='editor'&&state!=='secret')st=ST[stageIdx];}catch(e){}
+ if(!MSK||MSK.width<w||MSK.height<h){MSK=mkCanvas(Math.max(w,MSK?MSK.width:0),Math.max(h,MSK?MSK.height:0));RIM=mkCanvas(MSK.width,MSK.height);}
+ const m=MSK.getContext('2d'),r=RIM.getContext('2d'),dd=Math.max(1.4,ppu*1.15);
+ m.setTransform(1,0,0,1,0,0);m.globalCompositeOperation='source-over';m.clearRect(0,0,MSK.width,MSK.height);m.drawImage(cv,0,0);
+ r.setTransform(1,0,0,1,0,0);r.globalCompositeOperation='source-over';r.clearRect(0,0,RIM.width,RIM.height);r.drawImage(cv,0,0);
+ r.globalCompositeOperation='source-in';r.fillStyle=st?st.sun.glow:'#a8c8ff';r.fillRect(0,0,w,h);
+ r.globalCompositeOperation='destination-out';r.drawImage(MSK,flip?dd:-dd,dd*.75);
+ g.save();g.setTransform(1,0,0,1,0,0);
+ const fp=g.createPattern(furTex(),'repeat');try{fp.setTransform(new DOMMatrix().scale(ppu/2));}catch(e){}
+ g.globalCompositeOperation='overlay';g.globalAlpha=.5;g.fillStyle=fp;g.fillRect(0,0,w,h);
+ g.globalCompositeOperation='soft-light';g.globalAlpha=.95;
+ const gr=flip?g.createLinearGradient(w,0,w*.62,h):g.createLinearGradient(0,0,w*.38,h);
+ gr.addColorStop(0,st?st.sun.col:'#fff2dc');gr.addColorStop(.42,'#808080');gr.addColorStop(1,st?shade(st.sky[0],-.2):'#24243a');g.fillStyle=gr;g.fillRect(0,0,w,h);
+ g.globalAlpha=1;g.globalCompositeOperation='destination-in';g.drawImage(MSK,0,0);
+ g.globalCompositeOperation='screen';g.globalAlpha=.8;g.drawImage(RIM,0,0);
+ g.restore();}
 
 /* ===================== temas, efectos y skins ===================== */
 const TH={
@@ -685,16 +793,28 @@ function pal(sk,t){if(!sk.rain)return sk;const h=Math.round(((t*70)%360)/8)*8;if
 /* ===================== dibujo de criaturas ===================== */
 let BLINK=false;
 function E(c,x,y,rx,ry,col,rot){
- const g=c.createRadialGradient(x-rx*.35,y-ry*.45,Math.min(rx,ry)*.1,x,y,Math.max(rx,ry)*1.15);
- g.addColorStop(0,shade(col,.34));g.addColorStop(.55,col);g.addColorStop(1,shade(col,-.34));
+ const m=Math.max(rx,ry),g=c.createRadialGradient(x-rx*.38,y-ry*.5,m*.04,x+rx*.08,y+ry*.12,m*1.12);
+ g.addColorStop(0,shade(col,.4));g.addColorStop(.2,shade(col,.14));g.addColorStop(.55,col);g.addColorStop(.86,shade(col,-.36));g.addColorStop(1,shade(col,-.58));
  c.fillStyle=g;c.beginPath();c.ellipse(x,y,rx,ry,rot||0,0,6.3);c.fill();
- if(rx>3.2){c.lineWidth=1.3;c.strokeStyle=shade(col,-.5);c.stroke();}}
-function P(c,p,col){c.fillStyle=col;c.beginPath();c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.closePath();c.fill();c.lineWidth=1.3;c.strokeStyle=shade(col,-.5);c.stroke();}
+ if(rx>3.2&&ry>2.6){c.save();c.clip();
+  let q=c.createRadialGradient(x+rx*.55,y+ry*.75,0,x+rx*.55,y+ry*.75,m*.95);q.addColorStop(0,'rgba(175,200,255,.26)');q.addColorStop(1,'rgba(175,200,255,0)');c.fillStyle=q;c.fillRect(x-m-2,y-m-2,m*2+4,m*2+4);
+  q=c.createRadialGradient(x-rx*.36,y-ry*.5,0,x-rx*.36,y-ry*.5,m*.42);q.addColorStop(0,'rgba(255,255,255,.3)');q.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=q;c.fillRect(x-m-2,y-m-2,m*2+4,m*2+4);
+  c.restore();c.lineWidth=.9;c.strokeStyle=shade(col,-.62)+'aa';c.stroke();}}
+function P(c,p,col){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<p.length;i+=2){if(p[i]<x0)x0=p[i];if(p[i]>x1)x1=p[i];if(p[i+1]<y0)y0=p[i+1];if(p[i+1]>y1)y1=p[i+1];}
+ const g=c.createLinearGradient(x0,y0,x0+(x1-x0)*.55,y1+.01);g.addColorStop(0,shade(col,.28));g.addColorStop(.45,col);g.addColorStop(1,shade(col,-.42));
+ c.fillStyle=g;c.beginPath();c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.closePath();c.fill();c.lineWidth=.9;c.strokeStyle=shade(col,-.6)+'aa';c.stroke();}
 function L(c,pts,col,w){c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';c.lineJoin='round';c.beginPath();c.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);c.stroke();}
 function eyes(c,x,y,iris){
- if(BLINK){L(c,[x-3,y,x+3,y],'#222222',1.6);return;}
- E(c,x,y,3.7,4.7,'#ffffff');c.fillStyle=iris||'#1a1a24';c.beginPath();c.ellipse(x+1,y+.6,2.3,3.3,0,0,6.3);c.fill();
- c.fillStyle='#ffffff';c.beginPath();c.arc(x+1.7,y-.8,1.1,0,6.3);c.fill();c.beginPath();c.arc(x+.2,y+1.8,.5,0,6.3);c.fill();}
+ if(BLINK){L(c,[x-3.4,y,x+3.4,y],'#1a1418',1.4);return;}
+ const ir=iris||'#2a2230';let g=c.createRadialGradient(x-.6,y-1.2,.4,x,y,5.2);g.addColorStop(0,'#ffffff');g.addColorStop(.65,'#eceef3');g.addColorStop(1,'#a9adba');
+ c.fillStyle=g;c.beginPath();c.ellipse(x,y,3.7,4.7,0,0,6.3);c.fill();c.save();c.clip();
+ g=c.createRadialGradient(x+1,y+.6,.2,x+1,y+.6,3.5);g.addColorStop(0,shade(ir,.5));g.addColorStop(.4,shade(ir,.15));g.addColorStop(.8,shade(ir,-.4));g.addColorStop(1,'#07060a');
+ c.fillStyle=g;c.beginPath();c.ellipse(x+1,y+.6,2.5,3.4,0,0,6.3);c.fill();
+ c.fillStyle='#050407';c.beginPath();c.ellipse(x+1.1,y+.8,1.05,1.55,0,0,6.3);c.fill();
+ g=c.createLinearGradient(0,y-4.8,0,y-.2);g.addColorStop(0,'rgba(10,5,10,.55)');g.addColorStop(1,'rgba(10,5,10,0)');c.fillStyle=g;c.fillRect(x-4,y-5,8,5);c.restore();
+ c.fillStyle='rgba(255,255,255,.96)';c.beginPath();c.ellipse(x+1.9,y-.9,1.05,.75,-.6,0,6.3);c.fill();
+ c.fillStyle='rgba(255,255,255,.5)';c.beginPath();c.arc(x+.1,y+2.1,.45,0,6.3);c.fill();
+ c.strokeStyle='rgba(25,12,14,.75)';c.lineWidth=.9;c.beginPath();c.ellipse(x,y,3.75,4.75,0,3.5,5.95);c.stroke();}
 function star4(c,x,y,r){c.beginPath();c.moveTo(x,y-r);c.quadraticCurveTo(x,y,x+r,y);c.quadraticCurveTo(x,y,x,y+r);c.quadraticCurveTo(x,y,x-r,y);c.quadraticCurveTo(x,y,x,y-r);c.fill();}
 
 const SH={
@@ -1175,7 +1295,7 @@ window.setUnlockedCharacters=ids=>{
  }
 };
 function skinOf(i,s){return D[i].skins[s]||D[i].skins[0];}
-function thumb(cv,i,p){const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);c.save();c.translate(64,142);c.scale(1.5,1.5);drawCreature(c,D[i],skinOf(i,sel[p].s),0.5,false);c.restore();}
+function thumb(cv,i,p){const c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);c.save();c.translate(64,142);c.scale(1.5,1.5);drawCreature(c,D[i],skinOf(i,sel[p].s),0.5,false);c.restore();realFx(c,cv,1.5,false);}
 function buildPanel(p){
  const el=$('pl'+p);
  el.innerHTML='<h2><span class="selection-name" id="plName'+p+'">Jugador '+(p+1)+'</span><span class="hrow"><button type="button" class="ghost" id="rnd'+p+'">Aleatorio</button><span class="seg" id="seg'+p+'"></span></span></h2><div class="team" id="team'+p+'" hidden></div><div class="grid" id="grid'+p+'"></div><div class="secbox" id="secbox'+p+'" hidden><b>Personajes ocultos</b><div class="grid secgrid" id="sec'+p+'"></div></div><div class="skins" id="skin'+p+'"></div><div class="info" id="info'+p+'"></div><div class="amu"><label for="amu'+p+'">Amuleto</label><select id="amu'+p+'">'+Object.keys(AMU).map(k=>'<option value="'+k+'">'+AMU[k][0]+'</option>').join('')+'</select><span id="amud'+p+'">'+AMU.none[1]+'</span></div><div class="amu"><label for="kofx'+p+'">Efecto de KO</label><select id="kofx'+p+'">'+Object.keys(KOFX).map(k=>'<option value="'+k+'">'+KOFX[k]+'</option>').join('')+'</select><span>Lo que se ve cuando tú sacas a un rival.</span></div>';
@@ -1186,7 +1306,7 @@ function buildPanel(p){
  D.forEach((d,i)=>{const b=document.createElement('button');b.className='card';b.type='button';b.title=d.name;b.dataset.i=i;b.innerHTML='<canvas width="128" height="152"></canvas><span>'+d.name+'</span>';
   b.onclick=()=>{if(!characterAccessible(d)){window.rewards?.notify('Este personaje está bloqueado. Cómpralo con un sobre en la tienda.');return;}sel[p].c=i;refresh(p,false);};(d.secret?$('sec'+p):g).appendChild(b);});
  if(p===1){$('seg1').innerHTML='<button type="button" data-m="cpu">CPU</button><button type="button" data-m="hum">Humano</button><button type="button" data-m="none">Solo</button>';
-  $('seg1').onclick=e=>{const m=e.target.dataset.m;if(m){mode2=m;refresh(1,false);}};}
+  $('seg1').onclick=e=>{const m=e.target.dataset.m;if(m){mode2=m;$('cpuLevelOpt').hidden=!(mode==='train'||mode==='surv'||mode==='boss'||mode2==='cpu');refresh(1,false);}};}
  else $('seg0').innerHTML='<button type="button" class="on">Humano</button>';
  $('skin'+p).onclick=e=>{const b=e.target.closest('.sk');if(b){sel[p].s=+b.dataset.s;refresh(p,true);}};
  $('rnd'+p).onclick=()=>{const ids=selectableIndices();const r=()=>({c:ids[Math.floor(Math.random()*ids.length)],s:Math.floor(Math.random()*4)});if(mode==='tag'){team[p].forEach(q=>Object.assign(q,r()));Object.assign(sel[p],team[p][slot[p]]);}else Object.assign(sel[p],r());refresh(p,true);};
@@ -1200,7 +1320,7 @@ function refresh(p,full,broadcast=true){
  const te=$('team'+p);te.hidden=mode!=='tag';
  if(mode==='tag'){
   te.innerHTML=team[p].map((q,i)=>'<button type="button" class="slot'+(i===slot[p]?' on':'')+'" data-i="'+i+'" aria-label="Puesto '+(i+1)+' del equipo: '+D[q.c].name+'"><canvas width="60" height="72"></canvas><span>'+(i+1)+'. '+D[q.c].name+'</span></button>').join('');
-  [...te.children].forEach((b,i)=>{const c=b.firstChild.getContext('2d');c.translate(30,70);c.scale(.9,.9);drawCreature(c,D[team[p][i].c],D[team[p][i].c].skins[team[p][i].s],.5,false);});}
+  [...te.children].forEach((b,i)=>{const cv=b.firstChild,c=cv.getContext('2d');c.clearRect(0,0,cv.width,cv.height);c.translate(30,70);c.scale(.9,.9);drawCreature(c,D[team[p][i].c],D[team[p][i].c].skins[team[p][i].s],.5,false);c.setTransform(1,0,0,1,0,0);realFx(c,cv,.9,false);});}
  $('pl'+p).querySelectorAll('.card').forEach(b=>{const i=+b.dataset.i,d=D[i],available=characterAccessible(d);b.setAttribute('aria-disabled',String(!available));b.classList.toggle('on',i===sel[p].c);b.classList.toggle('locked',!available);b.title=available?d.name:'Personaje bloqueado';b.lastElementChild.textContent=available?d.name:'🔒 ???';if(full)thumb(b.firstChild,i,p);});
  $('skin'+p).innerHTML=d.skins.map((s,i)=>'<button type="button" class="sk'+(i===sel[p].s?' on':'')+'" data-s="'+i+'" title="'+s.n+'"><span class="sw"><i style="background:'+s.c1+'"></i><i style="background:'+s.c2+'"></i><i style="background:'+s.c3+'"></i></span><span class="nm">'+s.n+'</span></button>').join('');
  const bar=v=>'<div class="bar"><i style="width:'+Math.min(100,v*62)+'%"></i></div>';
@@ -1226,18 +1346,25 @@ const MH={vs:'Versus: combate clásico entre dos luchadores (jugador contra CPU 
  surv:'Supervivencia: oleadas infinitas de criaturas controladas por la IA, con vidas limitadas. Juega solo, con un segundo jugador o con un aliado IA. Cada 5 oleadas llega un jefe.',
  boss:'Boss Rush: combate seguido contra criaturas gigantes con barra de vida. Las zonas rojas avisan de dónde caerá cada ataque: muévete, sube o baja de plataforma, esquiva o usa el escudo. Juega solo, en cooperativo con un segundo jugador o con un aliado IA.',
  volley:'Vóley Criatura: hay una red en el centro. Si la pelota toca el suelo de tu lado, el punto es del rival. Con la bomba, además, si explota en tu lado pierdes el punto. Golpea con ataque, especial, ULTRA o con el cuerpo; salta y ataca por encima de la red para rematar; ataque hacia arriba para colocar.',
- train:'Entrenamiento: practica contra un muñeco. Dentro de la partida eliges qué hace y si tiene el porcentaje fijo, y ves el daño exacto y la trayectoria de cada golpe.'};
+ train:'Entrenamiento: practica contra un muñeco. Dentro de la partida eliges qué hace y si tiene el porcentaje fijo, y ves el daño exacto y la trayectoria de cada golpe.',
+ online:'Combate en línea: crea una sala, comparte el código o usa el matchmaking. Elige tu personaje y el escenario antes de buscar rival.'};
 function applyMode(){[...$('modeSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.md===mode));
  const duel=isDuel();if(duel&&mode2==='none')mode2='cpu';
  const bs=$('seg1').children;bs[0].textContent=duel?'CPU':'IA aliada';bs[2].hidden=duel;$('seg1').hidden=mode==='train';
  $('pl1').querySelector('h2 span').textContent=mode==='train'?'Muñeco de pruebas':duel?'Jugador 2':'Jugador 2 / Aliado';
  $('modeHelp').textContent=MH[mode];$('mapOpt').hidden=mode!=='vs'&&mode!=='tag'&&mode!=='train';$('bossOpt').hidden=mode!=='boss';$('vBallOpt').hidden=$('vPtsOpt').hidden=mode!=='volley';
  $('livesOpt').hidden=mode==='tag'||mode==='volley'||mode==='train';
+ $('cpuLevelOpt').hidden=!(mode==='train'||mode==='surv'||mode==='boss'||mode2==='cpu');
+ const online=mode==='online';
+ $('go').textContent=online?'Buscar combate en línea':'¡Combatir!';
+ $('go').disabled=window.combatBlocked===true;
+ if(online){$('cpuLevelOpt').hidden=true;$('mapOpt').hidden=false;$('livesOpt').hidden=false;}
  if(mode==='tag')for(const p of[0,1]){slot[p]=0;Object.assign(team[p][0],sel[p]);}
  modHelp();refresh(0,false);refresh(1,false);}
-$('modeSeg').innerHTML=[['vs','Versus'],['tag','Relevo'],['surv','Supervivencia'],['boss','Boss Rush'],['volley','Vóley'],['train','Entrenamiento']].map(m=>'<button type="button" data-md="'+m[0]+'">'+m[1]+'</button>').join('');
+$('modeSeg').innerHTML=[['vs','Versus'],['tag','Relevo'],['surv','Supervivencia'],['boss','Boss Rush'],['volley','Vóley'],['train','Entrenamiento'],['online','En línea']].map(m=>'<button type="button" data-md="'+m[0]+'">'+m[1]+'</button>').join('');
 $('modeSeg').onclick=e=>{const m=e.target.dataset.md;if(m){mode=m;applyMode();}};
 applyMode();
+$('cpuLevel').onchange=e=>{cpuDifficulty=Number(e.target.value)||1;};
 
 /* ===================== página de personajes ocultos ===================== */
 function secRender(){
@@ -1247,7 +1374,7 @@ function secRender(){
  const box=$('secCards');box.innerHTML='';
  D.slice(BASE_N).forEach(d=>{const fig=document.createElement('figure');fig.innerHTML='<canvas width="128" height="152"></canvas><figcaption></figcaption><small></small>';
   const c=fig.firstChild.getContext('2d');
-  if(unlocked){c.translate(64,142);c.scale(1.5,1.5);drawCreature(c,d,d.skins[0],.5,false);}
+  if(unlocked){c.translate(64,142);c.scale(1.5,1.5);drawCreature(c,d,d.skins[0],.5,false);c.setTransform(1,0,0,1,0,0);realFx(c,fig.firstChild,1.5,false);}
   else{c.fillStyle='#6a7288';c.textAlign='center';c.font='700 80px Chakra Petch,sans-serif';c.fillText('?',64,104);}
   fig.children[1].textContent=unlocked?d.name:'???';fig.children[2].textContent=unlocked?d.type:'Bloqueado';box.appendChild(fig);});
  $('openSec').textContent=(unlocked?'🔓':'🔒')+' Personajes ocultos';}
@@ -1392,9 +1519,11 @@ function auraTick(f,dt){const k=pal(f.sk,tt),cfg=f.sk.deco&&AU[f.sk.deco];if(!cf
   pt(f.x+rnd(-20,20),f.y-rnd(4,62),(cfg.vx||0)+rnd(-12,12)+rnd(-j,j),cfg.vy+rnd(-10,10)+rnd(-j,j),cfg.l,cfg.r,col,{add:!!cfg.add,shr:true});}}
 
 /* ---- luchadores ---- */
+let cpuDifficulty=1;
 function mk(p,ci,si,isCPU,x,o){o=o||{};const d=D[ci],sk=d.skins[si],m=sk.mod;
+ const level=o.lvl!==undefined?o.lvl:.6;
  return{p,team:o.team||0,def:d,sk,isCPU,x,y:BLOCK.y,vx:0,vy:0,dir:o.dir||(p%2?-1:1),pct:0,pctPop:0,stocks:o.stocks||startLives,jumpsUsed:0,ground:true,act:null,hit:new Set(),hs:0,inv:0,cd:0,slowT:0,burnT:0,poisonT:0,stunT:0,confT:0,dashT:0,hold:0,drop:0,t:Math.random()*5,spAir:false,run:false,dead:false,ult:0,sy:1,air:false,
-  spdM:(m==='agile'?1.15:1)*(o.spdM||1),jmpM:m==='agile'?1.08:1,wM:(m==='tank'?1.2:1)*(o.wM||1),powM:o.powM||1,scale:o.scale||1,lvl:o.lvl!==undefined?o.lvl:.6,boss:!!o.boss,
+  spdM:(m==='agile'?1.15:1)*(o.spdM||1),jmpM:m==='agile'?1.08:1,wM:(m==='tank'?1.2:1)*(o.wM||1),powM:o.powM||1,scale:o.scale||1,lvl:isCPU?Math.min(1,level*cpuDifficulty):level,boss:!!o.boss,
   shield:100,shDelay:0,shielding:false,roll:null,dodgeCd:0,pmv:0,ai:{shT:0},in:{},base:o,ledge:null,ledgeCd:0,ledgeN:0,prev:{},tauntCd:0,ultLock:0,amu:o.amu||'none',kofx:o.kofx||'classic',lastBy:null,lastByT:0,fx:{magnet:0,boots:0,tiny:0,giant:0,chicken:0},scale0:o.scale||1,roster:null,ri:0,ballCd:0};}
 function setCreature(f,ci,si){const d=D[ci],sk=d.skins[si],m=sk.mod,o=f.base||{};
  Object.assign(f,{def:d,sk,spdM:(m==='agile'?1.15:1)*(o.spdM||1),jmpM:m==='agile'?1.08:1,wM:(m==='tank'?1.2:1)*(o.wM||1),cd:0,_s:null,_hb:null});}
@@ -1504,6 +1633,7 @@ window.beginOnlineBattle=config=>{
 
 function startGame(){
  if(window.combatBlocked){$('combatBlockNotice').hidden=false;return;}
+ if(mode==='online'){document.querySelector('.online-panel').scrollIntoView({behavior:'smooth',block:'center'});$('onlineMatchmake').click();return;}
  if(!testLevel)window.rewards?.beginMatch(mode);
  startLives=+$('lives').value;stageIdx=stageSel===3?Math.floor(Math.random()*ST.length):stageSel;
  rush=null;surv=null;vb=null;TR=null;items=[];itemT=2.2;koFx=[];glass=[];bubbles=[];radial.forEach(r=>r.open=false);stkCd[0]=stkCd[1]=0;
@@ -1818,7 +1948,7 @@ function drawItems(c){for(const it of items){const I=ITEMS[it.k],bob=it.landed&&
 const trCfg={beh:'still',fix:false,pct:80,ult:false,path:true};
 const TR_HOME={x:600,y:390},
  TR_BEH={still:'Quieto',jump:'Saltar',dodge:'Esquivar',shield:'Escudo',atk:'Atacar',sp:'Usar especial',cpu:'Pelear (CPU)'};
-function startTraining(){TR_HOME.x=LV.spawns[1].x;TR_HOME.y=LV.spawns[1].y;const d=fighters[1];d.dummy=true;d.lvl=.6;fighters.forEach(f=>f.stocks=99);if(trCfg.fix)d.pct=trCfg.pct;
+function startTraining(){TR_HOME.x=LV.spawns[1].x;TR_HOME.y=LV.spawns[1].y;const d=fighters[1];d.dummy=true;d.lvl=.6*cpuDifficulty;fighters.forEach(f=>f.stocks=99);if(trCfg.fix)d.pct=trCfg.pct;
  TR={last:null,combo:0,comboDmg:0,best:0,dot:0,path:[],pred:null,predKO:false,realKO:false,track:null,note:'',noteT:0,timer:1,idle:0,side:1};}
 function trainKO(f){f.stocks=99;const home=f.dummy?TR_HOME.x:360;if(f.dummy&&TR.track){TR.path.push([f.x,f.y-30]);TR.track=null;TR.realKO=true;}
  respawn(f);if(LV.custom)f.x=f.dummy?TR_HOME.x:LV.spawns[0].x;else f.x=home;Object.assign(f,{hold:.5,inv:1});if(f.dummy){if(trCfg.fix)f.pct=trCfg.pct;ftext(480,110,'¡KO! El muñeco vuelve','#ffd24a',20);}}
@@ -2420,7 +2550,7 @@ const SQ=2,SBX=64,SBY=100,SBW=128,SBH=118;
 function fighterSprite(f){
  const SQF=f.giant?(Q>=2?6:4):SQ;let s=f._s;if(!s||s.sq!==SQF){s=f._s={cv:mkCanvas(SBW*SQF,SBH*SQF),q:-99,run:null,sq:SQF};s.g=s.cv.getContext('2d');}
  const tq=f.hs>0?.2:f.t,q=Math.floor(tq*24);
- if(s.q!==q||s.run!==f.run){s.q=q;s.run=f.run;const g=s.g;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,s.cv.width,s.cv.height);g.setTransform(SQF,0,0,SQF,SBX*SQF,SBY*SQF);g.lineJoin='round';g.lineCap='round';drawCreature(g,f.def,f.sk,tq,f.run);}
+ if(s.q!==q||s.run!==f.run){s.q=q;s.run=f.run;const g=s.g;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,s.cv.width,s.cv.height);g.setTransform(SQF,0,0,SQF,SBX*SQF,SBY*SQF);g.lineJoin='round';g.lineCap='round';drawCreature(g,f.def,f.sk,tq,f.run);g.setTransform(1,0,0,1,0,0);realFx(g,s.cv,SQF,f.dir<0);}
  return s.cv;}
 function drawFighter(c,f,predictAge=0){
  if(f.dead)return;const pk=pal(f.sk,tt),a=f.act,spr=fighterSprite(f),sc=f.scale||1;
@@ -2754,7 +2884,6 @@ requestAnimationFrame(frame);
   let currentUserIsAdmin = false
   let progress = { gems: 0, unlocked_characters: ['fox', 'otter'], completed_matches: 0, gem_potions: 0 }
   let onlineChannel = null
-  let onlinePlayersChannel = null
   let matchmakingChannel = null
   let matchmakingTicket = null
   let matchmakingStarted = false
@@ -2789,17 +2918,6 @@ requestAnimationFrame(frame);
     authMessage.textContent = message
     authMessage.classList.toggle('error', error)
   }
-
-  const showBannedPopup = () => {
-    const bannedScreen = document.querySelector('#bannedScreen')
-    bannedScreen.hidden = false
-    document.querySelector('#bannedDismiss').focus()
-  }
-
-  document.querySelector('#bannedDismiss').addEventListener('click', () => {
-    document.querySelector('#bannedScreen').hidden = true
-    authEmail.focus()
-  })
 
   const cleanNickname = (value) => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : ''
   const validNickname = (value) => typeof value === 'string' && value.length >= 2 && value.length <= 20
@@ -2867,6 +2985,8 @@ requestAnimationFrame(frame);
     websiteBlockScreen.hidden = false
     document.querySelector('#websiteBlockTitle').textContent = 'No se pudo comprobar el estado de la web'
     document.querySelector('#websiteBlockReason').textContent = error.message
+    document.querySelector('#websiteExit').hidden = true
+    document.querySelector('#websiteTrailer').hidden = true
     document.querySelector('#websiteAdminAccess').hidden = true
     document.querySelector('#websiteRetry').hidden = false
     authScreen.hidden = true
@@ -2879,11 +2999,18 @@ requestAnimationFrame(frame);
     renderCombatBlockStatus(status)
     const blocked = Boolean(status.is_blocked)
     const adminStatus = document.querySelector('#websiteBlockAdminStatus')
+    const updateStatus = document.querySelector('#websiteUpdateStatus')
     document.querySelector('#websiteBlockAction').value = blocked ? 'unblock' : 'block'
     adminStatus.textContent = `Estado actual: ${blocked ? `bloqueada — ${status.reason}` : 'disponible'}.`
+    document.querySelector('#websiteUpdateAction').value = blocked ? 'finish' : 'start'
+    if (updateStatus) updateStatus.textContent = blocked
+      ? `Actualización activa${status.reason ? ` — ${status.reason}` : ''}.`
+      : 'Actualización finalizada; la web está disponible.'
 
     if (!blocked || currentUserIsAdmin) {
       websiteBlockScreen.hidden = true
+      document.querySelector('#websiteExit').hidden = true
+      document.querySelector('#websiteTrailer').hidden = true
       document.querySelector('#websiteRetry').hidden = true
       document.querySelector('#authSignUp').hidden = false
       document.querySelector('#authGuest').hidden = false
@@ -2899,8 +3026,10 @@ requestAnimationFrame(frame);
     }
 
     websiteBlockScreen.hidden = false
-    document.querySelector('#websiteBlockTitle').textContent = 'WEB BLOQUEADA'
-    document.querySelector('#websiteBlockReason').textContent = status.reason
+    document.querySelector('#websiteBlockTitle').textContent = 'ACTUALIZACIÓN EN CURSO'
+    document.querySelector('#websiteBlockReason').textContent = status.reason || 'Estamos realizando una actualización. Vuelve pronto.'
+    document.querySelector('#websiteExit').hidden = false
+    document.querySelector('#websiteTrailer').hidden = false
     document.querySelector('#websiteAdminAccess').textContent = window.currentLogin?.id
       ? 'Cerrar sesión / acceso de administración'
       : 'Acceso de administración'
@@ -3012,16 +3141,11 @@ requestAnimationFrame(frame);
     if (adminAbuseChannel) await supabase.removeChannel(adminAbuseChannel)
     if (gameBanChannel) await supabase.removeChannel(gameBanChannel)
     if (onlineChannel) await supabase.removeChannel(onlineChannel)
-    if (onlinePlayersChannel) await supabase.removeChannel(onlinePlayersChannel)
     if (matchmakingChannel) await supabase.removeChannel(matchmakingChannel)
     adminAbuseChannel = null
     gameBanChannel = null
     onlineChannel = null
-    onlinePlayersChannel = null
     matchmakingChannel = null
-    document.querySelector('#onlinePlayersList').replaceChildren()
-    document.querySelector('#onlinePlayersCount').textContent = '0'
-    document.querySelector('#onlinePlayersStatus').textContent = 'Desconectado'
     onlineRole = null
     onlineCode = ''
     onlineCompetitive = false
@@ -3085,54 +3209,6 @@ requestAnimationFrame(frame);
   }
 
   const onlineName = () => cleanNickname(window.currentLogin?.nickname) || 'Invitado'
-
-  const renderOnlinePlayers = (channel) => {
-    const list = document.querySelector('#onlinePlayersList')
-    const count = document.querySelector('#onlinePlayersCount')
-    const status = document.querySelector('#onlinePlayersStatus')
-    const names = Object.values(channel.presenceState())
-      .flat()
-      .map((player) => cleanNickname(player.nickname) || 'Invitado')
-      .sort((first, second) => first.localeCompare(second))
-
-    list.replaceChildren()
-    count.textContent = String(names.length)
-    status.textContent = names.length ? 'Activos ahora' : 'No hay jugadores conectados.'
-    for (const name of names) {
-      const item = document.createElement('li')
-      item.textContent = name
-      list.append(item)
-    }
-  }
-
-  const subscribeToOnlinePlayers = () => {
-    if (onlinePlayersChannel) return
-    const channel = supabase.channel('smash-online-players', {
-      config: { presence: { key: randomToken() } }
-    })
-    onlinePlayersChannel = channel
-    document.querySelector('#onlinePlayersStatus').textContent = 'Conectando…'
-    channel
-      .on('presence', { event: 'sync' }, () => {
-        if (onlinePlayersChannel === channel) renderOnlinePlayers(channel)
-      })
-      .subscribe(async (status) => {
-        if (onlinePlayersChannel !== channel) return
-        if (status === 'SUBSCRIBED') {
-          try {
-            const result = await channel.track({ nickname: onlineName() })
-            if (onlinePlayersChannel !== channel) return
-            if (result !== 'ok') throw new Error(`Presence devolvió el estado ${result}.`)
-            renderOnlinePlayers(channel)
-          } catch (error) {
-            document.querySelector('#onlinePlayersStatus').textContent = 'No se pudo cargar la lista.'
-            console.error('No se pudo publicar la presencia online:', error.message)
-          }
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          document.querySelector('#onlinePlayersStatus').textContent = 'No se pudo conectar con la lista.'
-        }
-      })
-  }
 
   const updateOnlinePlayerNames = () => {
     const labels = [
@@ -3937,17 +4013,11 @@ requestAnimationFrame(frame);
     gameBanChannel = supabase
       .channel(`game-ban-${userId}`)
       .on('postgres_changes', {
-        event: '*',
+        event: 'INSERT',
         schema: 'public',
         table: 'game_bans',
         filter: `user_id=eq.${userId}`
-      }, async (payload) => {
-        if (payload.eventType === 'DELETE') return
-        const { data: banned, error: banCheckError } = await supabase.rpc('is_game_banned')
-        if (banCheckError || !banned) {
-          if (banCheckError) console.error('No se pudo verificar el estado del baneo:', banCheckError.message)
-          return
-        }
+      }, async () => {
         const { error } = await supabase.auth.signOut()
         if (error) console.error('No se pudo cerrar la sesión de una cuenta bloqueada:', error.message)
         await removeRealtimeChannels()
@@ -3955,7 +4025,6 @@ requestAnimationFrame(frame);
         authScreen.hidden = false
         clearAdminAbuseNotice()
         setAuthMessage('Esta cuenta ha sido bloqueada por administración.', true)
-        showBannedPopup()
       })
       .subscribe((status) => {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
@@ -4017,7 +4086,6 @@ requestAnimationFrame(frame);
       app.hidden = true
       authScreen.hidden = false
       setAuthMessage('Esta cuenta ha sido bloqueada por administración.', true)
-      showBannedPopup()
       return false
     }
     const { data: isAdmin, error: adminCheckError } = await supabase.rpc('is_game_admin')
@@ -4044,7 +4112,6 @@ requestAnimationFrame(frame);
     document.querySelector('#profileEmail').textContent = nickname
     document.querySelector('#profileKind').textContent = user?.email || (isGuest ? 'Cuenta de invitado sincronizada' : 'Cuenta sincronizada')
     updateOnlinePlayerNames()
-    subscribeToOnlinePlayers()
     document.querySelector('#adminPanel').hidden = true
     authScreen.hidden = true
     app.hidden = false
@@ -4778,10 +4845,178 @@ requestAnimationFrame(frame);
     }
   })
 
+  document.querySelector('#websiteUpdateForm').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const form = event.currentTarget
+    const submit = form.querySelector('button[type="submit"]')
+    const shouldStart = document.querySelector('#websiteUpdateAction').value === 'start'
+    const reason = document.querySelector('#websiteUpdateReason').value.trim()
+    const file = document.querySelector('#websiteUpdateTrailer').files[0] || null
+    const updateStatus = document.querySelector('#websiteUpdateStatus')
+    const mimeTypes = {
+      mp4: 'video/mp4',
+      webm: 'video/webm',
+      ogv: 'video/ogg'
+    }
+
+    if (shouldStart && !reason) {
+      updateStatus.textContent = 'Escribe el mensaje que verán los jugadores.'
+      updateStatus.classList.add('error')
+      return
+    }
+    if (file) {
+      const extension = file.name.split('.').pop().toLowerCase()
+      if (!mimeTypes[extension] || file.size > 104857600) {
+        updateStatus.textContent = 'El tráiler debe ser MP4, WEBM u OGV y pesar como máximo 100 MB.'
+        updateStatus.classList.add('error')
+        return
+      }
+    }
+
+    submit.disabled = true
+    updateStatus.classList.remove('error')
+    updateStatus.textContent = shouldStart ? 'Iniciando actualización…' : 'Finalizando actualización…'
+    let trailerPath = websiteBlockStatus?.trailer_path || ''
+    try {
+      if (shouldStart && file) {
+        const extension = file.name.split('.').pop().toLowerCase()
+        trailerPath = `trailers/${window.currentLogin.id}/${crypto.randomUUID()}.${extension}`
+        const { error } = await supabase.storage
+          .from('website-trailers')
+          .upload(trailerPath, file, { contentType: mimeTypes[extension], upsert: false })
+        if (error) throw error
+      }
+
+      const { data, error } = await supabase.rpc('set_website_block', {
+        p_blocked: shouldStart,
+        p_reason: shouldStart ? reason : '',
+        p_trailer_path: shouldStart ? trailerPath : ''
+      })
+      if (error) throw error
+      renderWebsiteBlockStatus({ ...websiteBlockStatus, ...data })
+      updateStatus.textContent = shouldStart
+        ? 'Actualización iniciada. Los jugadores verán el bloqueo y podrán ver el tráiler.'
+        : 'Actualización finalizada. La web vuelve a estar disponible.'
+      form.reset()
+    } catch (error) {
+      updateStatus.textContent = 'No se pudo aplicar la actualización: ' + error.message
+      updateStatus.classList.add('error')
+      console.error('No se pudo aplicar la actualización:', error.message)
+    } finally {
+      submit.disabled = false
+    }
+  })
+
   document.querySelector('#profileButton').addEventListener('click', (event) => {
     const menu = document.querySelector('#profileMenu')
     menu.hidden = !menu.hidden
     event.currentTarget.setAttribute('aria-expanded', String(!menu.hidden))
+  })
+
+  let websiteTrailerFrame = 0
+  let websiteTrailerRunning = false
+
+  const stopWebsiteTrailer = () => {
+    websiteTrailerRunning = false
+    if (websiteTrailerFrame) cancelAnimationFrame(websiteTrailerFrame)
+    websiteTrailerFrame = 0
+    const video = document.querySelector('#websiteTrailerVideo')
+    video.pause()
+  }
+
+  const startWebsiteTrailer = () => {
+    stopWebsiteTrailer()
+    const screen = document.querySelector('#websiteTrailerScreen')
+    const canvas = document.querySelector('#websiteTrailerCanvas')
+    const ctx = canvas.getContext('2d')
+    const video = document.querySelector('#websiteTrailerVideo')
+    screen.hidden = false
+
+    const trailerPath = websiteBlockStatus?.trailer_path
+    if (trailerPath) {
+      const { data } = supabase.storage.from('website-trailers').getPublicUrl(trailerPath)
+      video.src = data.publicUrl
+      video.hidden = false
+      canvas.hidden = true
+      video.play().catch(() => {})
+      return
+    }
+
+    video.hidden = true
+    canvas.hidden = false
+    websiteTrailerRunning = true
+    const started = performance.now()
+
+    const draw = (now) => {
+      if (!websiteTrailerRunning) return
+      const t = (now - started) / 1000
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height)
+      gradient.addColorStop(0, '#171b32')
+      gradient.addColorStop(.5, '#35164f')
+      gradient.addColorStop(1, '#07182c')
+      ctx.fillStyle = gradient
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+      ctx.globalAlpha = .18
+      ctx.fillStyle = '#bd8cff'
+      for (let i = 0; i < 16; i++) {
+        const x = ((i * 137 + t * 55) % (canvas.width + 120)) - 60
+        ctx.rotate(.02)
+        ctx.fillRect(x, 40 + (i % 5) * 95, 70, 8)
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+      }
+
+      ctx.globalAlpha = 1
+      ctx.textAlign = 'center'
+      ctx.fillStyle = '#e3c9ff'
+      ctx.font = 'italic 700 82px "Chakra Petch", sans-serif'
+      ctx.fillText('BRAWL DE CRIATURAS', 480, 190)
+
+      const pulse = 1 + Math.sin(t * 3) * .06
+      ctx.save()
+      ctx.translate(480, 320)
+      ctx.scale(pulse, pulse)
+      ctx.fillStyle = '#ff6b5e'
+      ctx.beginPath()
+      ctx.ellipse(-170, 24, 90, 110, -.15, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#4db8ff'
+      ctx.beginPath()
+      ctx.ellipse(170, 24, 90, 110, .15, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.arc(-170, -10, 18, 0, Math.PI * 2)
+      ctx.arc(170, -10, 18, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+
+      ctx.fillStyle = '#ffffff'
+      ctx.font = '700 34px "Chakra Petch", sans-serif'
+      ctx.fillText(t < 3 ? 'NUEVA ACTUALIZACIÓN' : 'PRÓXIMAMENTE', 480, 470)
+      ctx.fillStyle = '#bd8cff'
+      ctx.fillRect(180, 492, 600 * ((t % 5) / 5), 8)
+      websiteTrailerFrame = requestAnimationFrame(draw)
+    }
+    websiteTrailerFrame = requestAnimationFrame(draw)
+  }
+
+  document.querySelector('#websiteExit').addEventListener('click', () => {
+    try {
+      window.close()
+    } catch (_) {}
+    setTimeout(() => {
+      if (!window.closed) window.location.replace('about:blank')
+    }, 150)
+  })
+
+  document.querySelector('#websiteTrailer').addEventListener('click', startWebsiteTrailer)
+  document.querySelector('#websiteTrailerClose').addEventListener('click', () => {
+    stopWebsiteTrailer()
+    document.querySelector('#websiteTrailerVideo').removeAttribute('src')
+    document.querySelector('#websiteTrailerVideo').load()
+    document.querySelector('#websiteTrailerScreen').hidden = true
   })
 
   document.querySelector('#websiteAdminAccess').addEventListener('click', async () => {
