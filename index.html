@@ -4066,7 +4066,7 @@ requestAnimationFrame(frame);
     await subscriptionReady
     const { data, error } = await supabase
       .from('website_block_status')
-      .select('id, is_blocked, reason, updated_at, combat_blocked')
+      .select('id, is_blocked, reason, updated_at, combat_blocked, trailer_path')
       .eq('id', 1)
       .single()
     if (error) throw error
