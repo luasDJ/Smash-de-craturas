@@ -1,0 +1,291 @@
+=====================================================================
+ PARCHE UI (hub de ESTE2 + online/tienda/admin) Y LOGIN NUEVO
+ 5 partes. Hazlas en orden. No cambia nada de Supabase ni del online.
+=====================================================================
+
+
+#####################################################################
+PARTE 1 - CSS
+Pega TODO este bloque dentro del <style> principal, justo antes de </style>
+(después del bloque que termina con "#stageSeg button{width:100%;max-width:none}}")
+#####################################################################
+
+/* ================= HUB (como ESTE2) ================= */
+.pg[hidden]{display:none!important}.pg{display:flex;flex-direction:column;gap:16px}
+body.insub #appHeader p{display:none}body.insub #appHeader h1{font-size:20px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h2{font-family:var(--display);font-size:clamp(20px,4vw,30px);margin:0;text-transform:uppercase;letter-spacing:.03em}
+.back{background:var(--panel2);color:var(--fg);border:2px solid var(--line);border-radius:8px;width:48px;height:44px;font:700 18px var(--display);cursor:pointer}
+.back:hover,.hb:hover,.modeBtn:hover{border-color:var(--accent)}
+.tabs{display:flex;gap:6px;margin-left:auto}
+.tabs button{background:var(--panel2);color:var(--mute);border:2px solid var(--line);border-radius:8px;padding:8px 18px;font:700 14px var(--display);cursor:pointer}
+.tabs button.on{background:var(--c);color:#10131a;border-color:var(--c)}
+.subh{font-family:var(--display);font-size:14px;margin:4px 0 -6px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.players.one{grid-template-columns:1fr;max-width:760px;width:100%;margin:0 auto}
+.opts{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-size:13px;color:var(--fg)}
+.okbtn{margin-left:auto;background:var(--accent);color:#17120a;border:0;border-radius:8px;padding:10px 28px;font:700 16px var(--display);cursor:pointer}
+.hub{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;min-height:380px;padding:14px;border:1px solid var(--line);border-radius:12px;background:radial-gradient(ellipse at 50% 70%,#2a3150 0,#161b26 60%,#10131b 100%)}
+.hubn{display:flex;flex-direction:column;gap:12px}
+.hb{position:relative;background:var(--panel);color:var(--fg);border:2px solid var(--line);border-radius:10px;width:128px;min-height:84px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;font:700 12px var(--display);text-transform:uppercase;text-align:center;line-height:1.15}
+.hb i{font-style:normal;font-size:28px;line-height:1}
+.hb em{position:absolute;top:-8px;right:-8px;background:var(--accent);color:#17120a;border-radius:99px;min-width:22px;height:22px;padding:0 6px;display:grid;place-items:center;font:700 12px var(--display);font-style:normal}
+.showcase{display:flex;justify-content:center;align-items:flex-end;gap:6px;min-width:0}
+.who{background:none;border:0;color:var(--fg);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;border-radius:10px;min-width:0}
+.who canvas{width:min(230px,26vw);height:auto;aspect-ratio:256/304;filter:drop-shadow(0 8px 10px rgba(0,0,0,.5));transition:transform .15s}
+.who:hover canvas{transform:translateY(-4px)}
+.who b{font:700 18px var(--display);text-shadow:0 2px 0 #000;max-width:100%;overflow-wrap:anywhere;text-align:center}
+.who small{font:700 11px var(--body);padding:2px 10px;border-radius:99px;color:#10131a;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who.p1 small{background:var(--p1)}.who.p2 small{background:var(--p2)}
+.vs{font:700 34px var(--display);color:var(--accent);text-shadow:0 3px 0 #000;align-self:center;font-style:italic}
+.hubrow{display:flex;gap:10px;flex-wrap:wrap}
+.hubrow .hb{width:auto;flex:1 1 150px;min-height:52px;flex-direction:row;gap:8px}
+.hubrow .hb i{font-size:22px}
+.onbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(150deg,#171d29,#10141d)}
+.onbar .ghost{padding:9px 14px;font:700 13px var(--display)}
+.homebar{display:flex;align-items:stretch;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.modeBtn{flex:1 1 280px;max-width:420px;background:var(--panel);color:var(--fg);border:2px solid var(--line);border-radius:10px;padding:8px 14px;display:flex;align-items:center;gap:12px;cursor:pointer;text-align:left}
+.modeBtn .ic{font-size:34px;line-height:1}.modeBtn .tx{display:flex;flex-direction:column;flex:1}.modeBtn small{color:var(--mute);font:600 11px var(--body)}.modeBtn b{font:700 20px var(--display);text-transform:uppercase}.modeBtn .chev{color:var(--accent);font-size:22px}
+#go{padding:14px 52px;font-size:26px;border-radius:10px;box-shadow:0 5px 0 #a8701a;flex:0 1 auto}
+#go:active{transform:translateY(3px);box-shadow:0 2px 0 #a8701a}
+.cards{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x proximity;padding:8px 4px 14px;-webkit-overflow-scrolling:touch}
+.mc{flex:none;width:210px;min-height:380px;scroll-snap-align:start;border-radius:14px;border:3px solid rgba(255,255,255,.15);color:#fff;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 12px;cursor:pointer;text-align:center;background:linear-gradient(170deg,var(--a),var(--b));transform:skewX(-2deg)}
+.mc>*{transform:skewX(2deg)}
+.mc .ic{font-size:72px;line-height:1.1;margin-top:10px;filter:drop-shadow(0 4px 0 rgba(0,0,0,.35))}
+.mc b{font:700 24px var(--display);text-transform:uppercase;text-shadow:0 3px 0 rgba(0,0,0,.45);line-height:1.05}
+.mc em{font:700 13px var(--body);font-style:normal;opacity:.95}
+.mc p{margin:auto 0 0;font:500 12px var(--body);background:rgba(0,0,0,.35);border-radius:8px;padding:8px;line-height:1.35}
+.mc.on{border-color:#fff;box-shadow:0 0 0 4px var(--accent),0 10px 26px rgba(0,0,0,.55)}
+.mc.on::after{content:'✔ ELEGIDO';font:700 12px var(--display);background:var(--accent);color:#17120a;border-radius:99px;padding:3px 12px}
+.mc:focus-visible,.hb:focus-visible,.back:focus-visible,.okbtn:focus-visible,.modeBtn:focus-visible,.who:focus-visible,.tabs button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media(max-width:820px){.hub{grid-template-columns:1fr;min-height:0}.hubn{flex-direction:row;flex-wrap:wrap;justify-content:center}.hb{width:calc(33% - 8px);min-width:96px}.who canvas{width:min(150px,36vw)}.showcase{order:-1}.mc{width:176px;min-height:340px}#go{width:100%}.modeBtn{max-width:none}}
+
+/* ================= LOGIN NUEVO ================= */
+#authScreen{overflow:auto;align-items:flex-start;background:#060912}
+.auth-bg{position:fixed;inset:0;z-index:-1;background:radial-gradient(60% 50% at 20% 20%,rgba(255,107,94,.28),transparent 70%),radial-gradient(55% 55% at 85% 75%,rgba(77,184,255,.26),transparent 70%),radial-gradient(40% 40% at 60% 10%,rgba(255,178,61,.18),transparent 70%),#060912;animation:authDrift 14s ease-in-out infinite alternate}
+@keyframes authDrift{to{filter:hue-rotate(35deg) saturate(1.2)}}
+@media(prefers-reduced-motion:reduce){.auth-bg{animation:none}}
+.auth-card.login{width:min(100%,920px);margin:auto;padding:0;overflow:hidden;display:grid;grid-template-columns:1.05fr 1fr;text-align:left;border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:16px;background:rgba(18,23,35,.92);backdrop-filter:blur(14px)}
+.auth-hero{position:relative;padding:28px 26px 18px;display:flex;flex-direction:column;gap:10px;background:linear-gradient(160deg,rgba(255,107,94,.18),rgba(77,184,255,.14)),#0e1220;border-right:1px solid var(--line)}
+.auth-logo{font:700 clamp(30px,4.6vw,46px)/1 var(--display);text-transform:uppercase;letter-spacing:.02em;text-shadow:0 4px 0 #000,0 0 28px rgba(255,178,61,.35)}
+.auth-logo span{color:var(--accent)}
+.auth-tag{margin:0;color:var(--mute);font-size:14px}
+#authArt{width:100%;height:auto;aspect-ratio:520/340;margin-top:auto;filter:drop-shadow(0 10px 14px rgba(0,0,0,.5))}
+.auth-points{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.auth-points li{font:700 11px var(--display);text-transform:uppercase;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--fg)}
+.auth-panel{padding:28px 28px 22px;display:flex;flex-direction:column;gap:14px}
+.auth-card.login .auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:12px;background:#0d111c;border:1px solid var(--line)}
+.auth-card.login .auth-tabs button{background:transparent;border:0;border-radius:9px;padding:10px;color:var(--mute);font:700 14px var(--display);text-transform:uppercase;cursor:pointer}
+.auth-card.login .auth-tabs button.on{background:var(--accent);color:#17120a}
+.auth-card.login h2{margin:0;font:700 24px var(--display);text-transform:uppercase}
+.auth-card.login .auth-sub{margin:-8px 0 0;color:var(--mute);font-size:13px}
+.auth-card.login form{gap:12px}
+.fld{display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#0d111c;transition:.15s}
+.fld:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,178,61,.15)}
+.fld span{font-size:18px;opacity:.8}
+.fld input{border:0!important;background:transparent!important;padding:13px 0!important;outline:none!important;flex:1;min-width:0;color:var(--fg)}
+.auth-card.login[data-mode=login] #authNickLbl,.auth-card.login[data-mode=login] #authSignUp{display:none}
+.auth-card.login[data-mode=reg] #authSubmit{display:none}
+.auth-card.login .auth-actions{display:block}
+.auth-card.login .primary{width:100%;padding:13px;font-size:16px;border-radius:10px;box-shadow:0 4px 0 #a8701a;text-transform:uppercase}
+.auth-card.login .primary:active{transform:translateY(2px);box-shadow:0 2px 0 #a8701a}
+.auth-card.login .guest{margin-top:0;border-radius:10px;padding:12px}
+.auth-card.login .guest:hover{border-color:var(--accent)}
+.auth-card.login .auth-message{margin:0!important;min-height:20px}
+.captcha-wrap{overflow-x:auto}
+@media(max-width:760px){.auth-card.login{grid-template-columns:1fr}.auth-hero{border-right:0;border-bottom:1px solid var(--line);padding:18px}#authArt{max-height:150px;width:auto;margin:0 auto}.auth-points{display:none}.auth-panel{padding:20px}}
+
+
+#####################################################################
+PARTE 2 - HTML DEL LOGIN
+Sustituye TODA la sección  <section id="authScreen" ...> ... </section>
+(la que empieza en  <section id="authScreen" class="auth-screen"  y termina
+justo antes de  <section id="nicknameScreen" ).
+Los IDs son los mismos que usaba tu código de Supabase.
+#####################################################################
+
+<section id="authScreen" class="auth-screen" aria-label="Inicio de sesión">
+  <div class="auth-bg" aria-hidden="true"></div>
+  <div class="auth-card login" data-mode="login">
+    <aside class="auth-hero">
+      <div class="auth-logo">Smash<br><span>de Criaturas</span></div>
+      <p class="auth-tag">Combate de plataformas para 1 o 2 jugadores, ahora también en línea.</p>
+      <canvas id="authArt" width="520" height="340" aria-hidden="true"></canvas>
+      <ul class="auth-points"><li>45 criaturas</li><li>Online</li><li>Competitivo</li><li>Boss Rush</li><li>Editor de mapas</li></ul>
+    </aside>
+    <div class="auth-panel">
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="authTabLogin" class="on" role="tab">Entrar</button>
+        <button type="button" id="authTabReg" role="tab">Crear cuenta</button>
+      </div>
+      <h2 id="authTitle">¡Bienvenido de nuevo!</h2>
+      <p class="auth-sub" id="authSub">Entra con tu cuenta o juega como invitado.</p>
+      <form id="authForm">
+        <label class="fld"><span aria-hidden="true">✉️</span><input id="authEmail" type="email" autocomplete="email" placeholder="Correo electrónico" required></label>
+        <label class="fld"><span aria-hidden="true">🔑</span><input id="authPassword" type="password" autocomplete="current-password" minlength="6" placeholder="Contraseña" required></label>
+        <label class="fld" id="authNickLbl"><span aria-hidden="true">🎮</span><input id="authNickname" type="text" autocomplete="nickname" maxlength="20" placeholder="Usuario / nickname" aria-label="Usuario o nickname"></label>
+        <div id="authCaptcha" class="captcha-wrap" aria-label="Verificación hCaptcha"></div>
+        <p id="captchaNote" class="captcha-note" role="status"></p>
+        <div class="auth-actions">
+          <button type="submit" id="authSubmit" class="primary">Entrar</button>
+          <button type="button" id="authSignUp" class="primary">Crear cuenta</button>
+        </div>
+      </form>
+      <button type="button" id="authGuest" class="guest">Continuar como invitado</button>
+      <p id="authMessage" class="auth-message" role="status"></p>
+    </div>
+  </div>
+</section>
+
+
+#####################################################################
+PARTE 3 - PEQUEÑOS CAMBIOS EN TU CÓDIGO (dentro del <script> grande)
+#####################################################################
+
+3.1  Justo debajo de la línea   const $=id=>document.getElementById(id);
+     añade:
+var menuPage='home',fighterTab=0;
+
+3.2  Al FINAL de la función refresh (antes de su llave de cierre "}"),
+     después de la línea  if(broadcast&&onlineRole==='guest'&&p===1)...  añade:
+ if(menuPage==='home')syncHub();
+
+3.3  En la función applyMode, la última línea es:
+ modHelp();refresh(0,false);refresh(1,false);}
+     cámbiala por:
+ modHelp();refresh(0,false);refresh(1,false);syncHub();}
+
+3.4  En el listener de keydown, busca la línea:
+ if(e.code==='Escape'&&state!=='menu'){e.preventDefault();e.stopPropagation();toMenu();}
+     y ANTES de ella añade:
+ if(e.code==='Escape'&&state==='menu'&&menuPage!=='home'&&document.activeElement.tagName!=='SELECT'){e.preventDefault();showPage('home');}
+     Y cambia la línea del Enter:
+ if(e.code==='Enter'&&state==='menu'&&document.activeElement===document.body)startGame();
+     por:
+ if(e.code==='Enter'&&state==='menu'&&menuPage==='home'&&document.activeElement===document.body)startGame();
+
+3.5  En la función toMenu, justo antes de  syncGameMusic();  (la del final del
+     estado menu, no la del editor) añade:
+showPage('home');
+
+
+#####################################################################
+PARTE 4 - EL HUB (JS)
+Pega TODO esto justo ANTES de la línea:   initEditor();
+(casi al final del script, antes de  requestAnimationFrame(frame);)
+#####################################################################
+
+/* ===================== HUB DE MENÚ (como ESTE2) ===================== */
+const MODE_INFO={vs:{i:'⚔️',n:'Versus',s:'Combate clásico',d:'Duelo entre dos luchadores: contra la CPU o contra otro jugador. Gana quien se queda con vidas.',a:'#ff6b5e',b:'#8c1f3d'},
+ tag:{i:'🔁',n:'Relevo',s:'Equipos de 3',d:'Cada jugador forma un equipo de 3 criaturas. Al perder una vida entra la siguiente.',a:'#ffb23d',b:'#a14a12'},
+ surv:{i:'🧟',n:'Supervivencia',s:'Oleadas infinitas',d:'Oleadas sin fin de criaturas con IA y un jefe cada 5. Solo, en pareja o con aliado IA.',a:'#8fe03c',b:'#1f6b2a'},
+ boss:{i:'👹',n:'Boss Rush',s:'Jefes gigantes',d:'Criaturas gigantes con barra de vida y ataques de media pantalla. Solo o en cooperativo.',a:'#b46bff',b:'#4a1d8c'},
+ volley:{i:'🏐',n:'Vóley',s:'Pelota sobre la red',d:'Red en el centro: que la pelota (o la bomba) toque el suelo rival sin explotar en el tuyo.',a:'#4db8ff',b:'#17509a'},
+ train:{i:'🎯',n:'Entrenamiento',s:'Muñeco de pruebas',d:'Practica contra un muñeco configurable y mira el daño exacto y la trayectoria de cada golpe.',a:'#38d6b0',b:'#0f6a62'},
+ online:{i:'🌐',n:'En línea',s:'Contra jugadores reales',d:'Crea una sala con código o busca rival automáticamente. También hay modo competitivo con rangos.',a:'#ff5ab4',b:'#6a1a5a'}};
+const PAGES={home:'pgHome',modes:'pgModes',fighters:'pgFighters',mods:'pgMods',stages:'pgStages',help:'pgHelp',online:'pgOnline',shop:'pgShop',admin:'pgAdmin'};
+function showPage(n,ft){if(!PAGES[n]||!$(PAGES[n]))n='home';menuPage=n;if(ft!==undefined)fighterTab=ft;
+ document.querySelectorAll('#menu .pg').forEach(p=>{p.hidden=p.id!==PAGES[n];});
+ document.body.classList.toggle('insub',n!=='home');
+ $('pl0').hidden=fighterTab!==0;$('pl1').hidden=fighterTab!==1;
+ [0,1].forEach(i=>{const t=$('ft'+i);if(t){t.classList.toggle('on',fighterTab===i);t.setAttribute('aria-selected',String(fighterTab===i));}});
+ if(n==='fighters'){refresh(0,true);refresh(1,true);}
+ syncHub();window.scrollTo(0,0);}
+function hubLabels(){if(!$('hubT0'))return;const role=window.onlineBattle?.getState().role,duel=isDuel();
+ $('hubT0').textContent=($('plName0')&&$('plName0').textContent)||'Jugador 1';
+ $('hubT1').textContent=role?(($('plName1')&&$('plName1').textContent)||'Rival'):mode==='train'?'Muñeco de pruebas':duel?(mode2==='cpu'?'CPU':'Jugador 2'):(mode2==='cpu'?'Aliado IA':mode2==='hum'?'Jugador 2':'Sin compañero');}
+function syncHub(){
+ if(!$('modeCards'))return;const mi=MODE_INFO[mode];if(!mi)return;
+ $('mbIc').textContent=mi.i;$('mbName').textContent=mi.n;
+ [...$('modeCards').children].forEach(b=>{const on=b.dataset.md===mode;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on));});
+ for(const p of[0,1]){const cv=$('hub'+p),c=cv.getContext('2d'),s=sel[p],d=D[s.c];c.clearRect(0,0,cv.width,cv.height);
+  c.save();c.translate(128,284);c.scale(p?-3:3,3);drawCreature(c,d,skinOf(s.c,s.s),0.5,false);c.restore();realFx(c,cv,3,false);$('hubN'+p).textContent=d.name;}
+ hubLabels();
+ $('hub1').style.opacity=(!isDuel()&&mode2==='none')?.3:1;
+ $('ft1').textContent=mode==='train'?'Muñeco':isDuel()?'Jugador 2':'Aliado / J2';
+ const n=Object.values(MOD).filter(Boolean).length;$('modCount').hidden=!n;$('modCount').textContent=n;}
+function buildHub(){
+ const menu=$('menu'),q=s=>menu.querySelector(s),mv=(parent,...ids)=>ids.forEach(id=>parent.appendChild($(id)));
+ const players=q('.players'),startrow=q('.startrow'),onl=q('.online-panel'),keysBox=q('.keys'),shop=q('.reward-panel[aria-label="Recompensas y tienda"]');
+ let hint=null;[...startrow.children].forEach(el=>{if(el.tagName==='SPAN'&&!el.id)hint=el;});
+ const mkpg=(id,html)=>{const d=document.createElement('div');d.className='pg';d.id=id;d.hidden=true;d.innerHTML=html;menu.appendChild(d);return d;};
+ const back='<button type="button" class="back" data-pg="home" aria-label="Volver al inicio">◀</button>',ok='<button type="button" class="okbtn" data-pg="home">Listo</button>';
+ /* inicio */
+ const home=mkpg('pgHome',
+  '<div class="hub"><nav class="hubn" id="hubL" aria-label="Secciones">'+
+  '<button type="button" class="hb" data-pg="fighters"><i aria-hidden="true">🦊</i><span>Luchadores</span></button>'+
+  '<button type="button" class="hb" data-pg="stages"><i aria-hidden="true">🗺️</i><span>Escenarios</span></button>'+
+  '<button type="button" class="hb" data-pg="mods"><i aria-hidden="true">🎲</i><span>Modificadores</span><em id="modCount" hidden></em></button></nav>'+
+  '<div class="showcase"><button type="button" class="who p1" data-pg="fighters" data-ft="0" aria-label="Cambiar luchador del jugador 1"><canvas id="hub0" width="256" height="304"></canvas><b id="hubN0"></b><small id="hubT0">Jugador 1</small></button>'+
+  '<div class="vs" aria-hidden="true">VS</div>'+
+  '<button type="button" class="who p2" data-pg="fighters" data-ft="1" aria-label="Cambiar luchador del jugador 2"><canvas id="hub1" width="256" height="304"></canvas><b id="hubN1"></b><small id="hubT1"></small></button></div>'+
+  '<nav class="hubn" id="hubR" aria-label="Más"></nav></div>'+
+  '<div class="homebar"><button type="button" class="modeBtn" data-pg="modes"><span class="ic" id="mbIc" aria-hidden="true"></span><span class="tx"><small>Modo de juego</small><b id="mbName"></b></span><span class="chev" aria-hidden="true">▸</span></button><span id="goSlot" style="display:contents"></span></div>'+
+  '<div class="onbar" id="onbar"></div>'+
+  '<div class="hubrow"><button type="button" class="hb" data-pg="online"><i aria-hidden="true">🌐</i><span>Sala, ranking y chat</span></button>'+
+  '<button type="button" class="hb" data-pg="shop"><i aria-hidden="true">💎</i><span>Tienda y recompensas</span><em id="hbGems">0</em></button>'+
+  '<button type="button" class="hb" data-pg="admin" id="hbAdmin" hidden><i aria-hidden="true">🛡️</i><span>Administración</span></button><span id="musicSlot" style="display:contents"></span></div>');
+ mv($('goSlot'),'go');
+ mv($('onbar'),'onlineMatchmake','onlineCompetitive','onlineReady','onlineStart','onlineLeave','onlineStatus','combatBlockNotice');
+ mv($('musicSlot'),'menuMusicToggle');$('menuMusicToggle').classList.add('hb');$('menuMusicToggle').classList.remove('ghost');
+ ['openEd','openSec'].forEach(id=>{$(id).classList.remove('ghost');$(id).classList.add('hb');});
+ $('hubR').appendChild($('openEd'));$('hubR').appendChild($('openSec'));
+ $('openEd').innerHTML='<i aria-hidden="true">🛠️</i><span>Editor de escenarios</span>';
+ const hp=document.createElement('button');hp.type='button';hp.className='hb';hp.dataset.pg='help';hp.innerHTML='<i aria-hidden="true">🎮</i><span>Controles y ayuda</span>';$('hubR').appendChild(hp);
+ /* modos */
+ const modes=mkpg('pgModes','<div class="top">'+back+'<h2>Modos de juego</h2></div><div class="cards" id="modeCards" role="listbox" aria-label="Modos de juego"></div><div class="opts" id="modeOpts">'+ok+'</div>');
+ modes.insertBefore($('modeSeg'),$('modeOpts'));$('modeSeg').hidden=true;
+ const mo=$('modeOpts');['livesOpt','cpuLevelOpt','vBallOpt','vPtsOpt','bossOpt'].forEach(id=>mo.insertBefore($(id),mo.lastChild));
+ modes.appendChild($('modeHelp'));
+ $('modeCards').innerHTML=Object.keys(MODE_INFO).map(k=>{const m=MODE_INFO[k];return '<button type="button" class="mc" role="option" data-md="'+k+'" style="--a:'+m.a+';--b:'+m.b+'"><span class="ic" aria-hidden="true">'+m.i+'</span><b>'+m.n+'</b><em>'+m.s+'</em><p>'+m.d+'</p></button>';}).join('');
+ $('modeCards').onclick=e=>{const b=e.target.closest('.mc');if(b){mode=b.dataset.md;applyMode();}};
+ /* luchadores */
+ const fp=mkpg('pgFighters','<div class="top">'+back+'<h2>Luchadores</h2><div class="tabs" role="tablist"><button type="button" role="tab" id="ft0" data-ft="0" style="--c:var(--p1)">Jugador 1</button><button type="button" role="tab" id="ft1" data-ft="1" style="--c:var(--p2)">Jugador 2</button></div></div><div class="opts" id="fpOk">'+ok+'</div>');
+ players.classList.add('one');fp.insertBefore(players,$('fpOk'));
+ /* modificadores */
+ const mp=mkpg('pgMods','<div class="top">'+back+'<h2>Modificadores</h2></div><div class="opts" id="mpOk">'+ok+'</div>');
+ mp.insertBefore($('mods'),$('mpOk'));mp.insertBefore($('modHelp'),$('mpOk'));
+ /* escenarios */
+ const sp=mkpg('pgStages','<div class="top">'+back+'<h2>Escenarios</h2></div><h3 class="subh">Fondo del combate</h3><h3 class="subh">Mapa</h3><div class="opts" id="spMap"><button type="button" class="ghost" id="openEd2">Crear o editar mapas</button></div><div class="mh">Los mapas propios solo se usan en Versus, Relevo, Entrenamiento y En línea.</div><div class="opts">'+ok+'</div>');
+ sp.insertBefore($('stageSeg'),sp.querySelectorAll('.subh')[1]);$('spMap').insertBefore($('mapOpt'),$('openEd2'));
+ $('openEd2').onclick=()=>$('openEd').click();
+ [...$('stageSeg').children].forEach((b,i)=>{const s=ST[i];b.style.setProperty('--a',s?s.sky[1]:'#444');b.style.setProperty('--b',s?s.sky[2]:'#999');});
+ /* ayuda */
+ const hpg=mkpg('pgHelp','<div class="top">'+back+'<h2>Controles y ayuda</h2></div>');
+ if(hint){hint.className='mh';hpg.appendChild(hint);}hpg.appendChild(keysBox);
+ /* online / tienda / admin */
+ const op=mkpg('pgOnline','<div class="top">'+back+'<h2>Combate en línea</h2></div>');op.appendChild(onl);
+ const sh=mkpg('pgShop','<div class="top">'+back+'<h2>Tienda y recompensas</h2></div>');sh.appendChild(shop);sh.appendChild($('bugFinderPanel'));
+ const ap=mkpg('pgAdmin','<div class="top">'+back+'<h2>Administración</h2></div>');ap.appendChild($('adminPanel'));
+ startrow.remove();
+ /* eventos */
+ menu.addEventListener('click',e=>{const t=e.target.closest('[data-pg]');
+  if(t){let ft=t.dataset.ft!==undefined?+t.dataset.ft:undefined;
+   if(t.dataset.pg==='fighters'&&ft===undefined){const r=window.onlineBattle?.getState().role;ft=r==='guest'?1:r==='host'?0:fighterTab;}
+   showPage(t.dataset.pg,ft);return;}
+  const ftb=e.target.closest('.tabs [data-ft]');if(ftb)showPage('fighters',+ftb.dataset.ft);});
+ setInterval(()=>{if(state!=='menu')return;hubLabels();$('hbAdmin').hidden=$('adminPanel').hidden;$('hbGems').textContent=($('gemCount').textContent.split(' gemas')[0]||'').replace('💎','').trim()||'0';},700);
+ applyMode();showPage('home');}
+buildHub();
+
+
+#####################################################################
+PARTE 5 - ANIMACIÓN Y PESTAÑAS DEL LOGIN (JS)
+Pega esto justo después de buildHub();  (antes de initEditor();)
+#####################################################################
+
+(function authUI(){
+ const card=document.querySelector('#authScreen .auth-card.login');if(!card)return;
+ const setMode=m=>{card.dataset.mode=m;$('authTabLogin').classList.toggle('on',m==='login');$('authTabReg').classList.toggle('on',m==='reg');
+  $('authPassword').autocomplete=m==='reg'?'new-password':'current-password';
+  $('authTitle').textContent=m==='reg'?'Crea tu cuenta':'¡Bienvenido de nuevo!';
+  $('authSub').textContent=m==='reg'?'Elige un usuario: es el nombre que verán tus rivales.':'Entra con tu cuenta o juega como invitado.';$('authMessage').textContent='';};
+ $('authTabLogin').onclick=()=>setMode('login');$('authTabReg').onclick=()=>setMode('reg');
+ /* en modo "Crear cuenta", Enter crea la cuenta en vez de iniciar sesión */
+ $('authForm').addEventListener('submit',e=>{if(card.dataset.mode==='reg'){e.preventDefault();e.stopImmediatePropagation();$('authSignUp').click();}});
+ const cv2=$('authArt'),g=cv2.getContext('2d'),cast=[{c:3,s:1,x:96,k:1.9,f:1},{c:0,s:2,x:262,k:2.7,f:1},{c:1,s:3,x:424,k:1.9,f:-1}];
+ function loop(ts){requestAnimationFrame(loop);if($('authScreen').hidden||document.hidden)return;const t=ts/1000;g.clearRect(0,0,520,340);
+  cast.forEach((q,i)=>{const bob=Math.sin(t*2+i*2)*6;
+   g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(q.x,308,34*q.k/1.9*(1-bob/90),7,0,0,6.3);g.fill();
+   g.save();g.translate(q.x,300+bob);g.scale(q.k*q.f,q.k);drawCreature(g,D[q.c],skinOf(q.c,q.s),t+i,false);g.restore();});}
+ requestAnimationFrame(loop);
+})();
