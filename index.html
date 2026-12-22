@@ -1818,7 +1818,7 @@ window.beginOnlineBattle=config=>{
  startGame();
 };
 
-function startGame(){if(mode==='story'&&!storyGo){storyEntry();return;}
+function startGame(){if(mode==='story'&&!storyGo){storyEntry();return;}if(mode==='lumen'){lumenOpen();return;}
  if(window.combatBlocked){$('combatBlockNotice').hidden=false;return;}
  if(mode==='online'){document.querySelector('.online-panel').scrollIntoView({behavior:'smooth',block:'center'});$('onlineMatchmake').click();return;}
  if(!testLevel)window.rewards?.beginMatch(mode==='story'?'vs':mode);
@@ -3326,6 +3326,70 @@ function wkFrame(ts){requestAnimationFrame(wkFrame);const pg=$('pgWorkshop');if(
  c.save();c.translate(100,185);c.scale(2.3,2.3);drawCreature(c,wkTmp,sk,ts/1000,false);c.restore();}
 buildWorkshop();
 setInterval(()=>{const b=$('hbWork');if(b)b.hidden=!window.workshopAdmin;},800);
+
+/* ===================== ANTE-MENÚ MEJORADO ===================== */
+{const s=document.createElement('style');s.textContent=`
+.pre-menu{position:relative;overflow:hidden;isolation:isolate;background:#070a14!important;gap:14px}
+#pmCv{position:absolute;inset:0;width:100%;height:100%;z-index:-2;object-fit:cover}
+.pre-menu::after{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 42%,transparent 25%,rgba(4,6,12,.7))}
+.pre-menu h1{background:linear-gradient(180deg,#fff,#ffcf6a 55%,#ff8a3d);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 0 rgba(0,0,0,.55)) drop-shadow(0 0 26px rgba(255,178,61,.35));line-height:.95}
+.pm-sub{margin:-6px 0 0;font:700 clamp(11px,2.4vw,15px) var(--display);letter-spacing:.32em;text-transform:uppercase;color:#cfd8ff;text-shadow:0 2px 0 #000}
+.pre-menu-actions{width:min(430px,90vw);gap:10px}
+.pre-menu-actions button{border-radius:12px;letter-spacing:.04em;text-transform:uppercase;transition:transform .15s,filter .15s}
+.pre-menu-actions button:hover{transform:translateY(-3px);filter:brightness(1.1)}
+.pre-menu-actions .play-button{font-size:30px;padding:16px 20px;box-shadow:0 6px 0 #a8701a,0 0 34px rgba(255,178,61,.4);animation:pmPulse 2.2s ease-in-out infinite}
+@keyframes pmPulse{50%{transform:scale(1.035)}}
+@media(prefers-reduced-motion:reduce){.pre-menu-actions .play-button{animation:none}}
+.pm-quick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pm-quick button{font:700 17px var(--display);padding:13px 8px;color:#fff;border:2px solid rgba(255,255,255,.28);background:linear-gradient(160deg,var(--a),var(--b));text-shadow:0 2px 0 rgba(0,0,0,.45);cursor:pointer}
+.pm-quick .wide{grid-column:1/-1;font-size:21px}
+.pm-sm{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pm-sm button{font:700 14px var(--display)!important;padding:10px 8px!important}
+.pm-foot{font:600 11px var(--body);color:#8f9ab8}
+`;document.head.appendChild(s);}
+
+/* ---- ante-menú ---- */
+function pmBuild(){const pm=$('preMenu');if(!pm||$('pmCv'))return;
+ const cv=document.createElement('canvas');cv.id='pmCv';cv.width=960;cv.height=540;pm.prepend(cv);
+ const h1=pm.querySelector('h1');if(h1)h1.insertAdjacentHTML('afterend','<p class="pm-sub">Combate · Historia · Ciudad 3D · Online</p>');
+ const acts=$('preMenuActions'),q=document.createElement('div'),sm=document.createElement('div');q.className='pm-quick';sm.className='pm-sm';
+ const mk=(t,a,b,cls,fn)=>{const x=document.createElement('button');x.type='button';x.textContent=t;x.style.setProperty('--a',a);x.style.setProperty('--b',b);if(cls)x.className=cls;x.onclick=()=>{$('preMenuPlay').click();fn();};return x;};
+ q.append(mk('📖 Historia','#ffb23d','#7a2a8c','',()=>openStory()),mk('🌐 En línea','#ff5ab4','#6a1a5a','',()=>showPage('online')),mk('🌲 LUMEN','#38d6b0','#1f6a3a','',()=>lumenOpen()));
+ sm.append($('preMenuVersion'),$('preMenuCredits'));acts.append(q,sm);
+ acts.insertAdjacentHTML('beforeend','<div class="pm-foot" style="text-align:center">Versión 1.1.0 · Hecho por Óliver y Lucas Sanchez</div>');
+ const ul=document.querySelector('#versionCard ul');if(ul)ul.insertAdjacentHTML('afterbegin','<li>Nuevo ante-menú animado con accesos directos.</li><li>Modo Historia: Ceniza y la Última Luna, 8 capítulos con escenas animadas.</li><li>LUMEN: aventura 3D estilo Zelda, y Foro de la comunidad.</li><li>Taller de personajes para administradores y nuevo joystick táctil.</li>');
+ const vn=document.querySelector('#versionCard .version-number');if(vn)vn.textContent='Versión 1.1.0';
+ /* fondo estático */
+ const bg=document.createElement('canvas');bg.width=960;bg.height=540;const g=bg.getContext('2d'),R=rng(77);
+ let gr=g.createLinearGradient(0,0,0,540);gr.addColorStop(0,'#05071a');gr.addColorStop(.55,'#241d58');gr.addColorStop(1,'#7a3a7a');g.fillStyle=gr;g.fillRect(0,0,960,540);
+ for(let i=0;i<260;i++){g.globalAlpha=.25+R()*.75;g.fillStyle='#fff';g.fillRect(R()*960,R()*330,R()<.9?1:2,R()<.9?1:2);}g.globalAlpha=1;
+ gr=g.createRadialGradient(740,120,10,740,120,230);gr.addColorStop(0,'rgba(190,200,255,.55)');gr.addColorStop(1,'rgba(190,200,255,0)');g.fillStyle=gr;g.fillRect(480,0,480,360);
+ gr=g.createRadialGradient(724,106,4,740,120,48);gr.addColorStop(0,'#fff');gr.addColorStop(1,'#cfd4f4');g.fillStyle=gr;g.beginPath();g.arc(740,120,46,0,6.3);g.fill();
+ for(let l=0;l<3;l++){const base=330+l*40,col=['#2a2a6a','#1d1d50','#12123a'][l];g.fillStyle=col;g.beginPath();g.moveTo(0,540);for(let x=0;x<=960;x+=8)g.lineTo(x,base+Math.sin(x*.012+l*2)*26+Math.sin(x*.04+l)*8);g.lineTo(960,540);g.fill();}
+ for(let x=0;x<960;x+=26+R()*18){const w=22+R()*26,h=60+R()*150;g.fillStyle='#0a0b1e';g.fillRect(x,430-h,w,h+120);for(let k=0;k<h/14;k++)for(let j=0;j<w/10;j++)if(R()<.3){g.fillStyle=R()<.5?'#ffd98a':'#8ad8ff';g.fillRect(x+4+j*10,430-h+6+k*14,4,6);}}
+ g.fillStyle='#0b0c1c';g.fillRect(0,462,960,78);g.fillStyle='#ffb23d';g.globalAlpha=.5;g.fillRect(0,462,960,2);g.globalAlpha=1;
+ const cast=[0,1,4,9,3,19,22,13].filter(i=>D[i]).map((i,k)=>({i,s:k%4,sp:70+k*18,off:k*210,sc:1.5+(k%3)*.2})),fl=[];for(let i=0;i<22;i++)fl.push([R()*960,300+R()*160,R()*6]);
+ function loop(ts){requestAnimationFrame(loop);if(pm.hidden||$('app').hidden||document.hidden)return;const t=ts/1000,c=cv.getContext('2d');c.drawImage(bg,0,0);
+  c.globalCompositeOperation='lighter';for(const f of fl){c.globalAlpha=.3+.7*Math.pow(Math.sin(t*2+f[2]),2);c.drawImage(glowSprite('#d8ffb0'),(f[0]+Math.sin(t*.5+f[2])*30)%960-10,f[1]+Math.sin(t+f[2])*10-10,20,20);}c.globalAlpha=1;c.globalCompositeOperation='source-over';
+  for(const q of cast){const x=((t*q.sp+q.off)%1160)-100;c.save();c.translate(x,478+Math.sin(t*9+q.off)*2);c.fillStyle='rgba(0,0,0,.4)';c.beginPath();c.ellipse(0,0,22*q.sc,5,0,0,6.3);c.fill();c.scale(q.sc,q.sc);drawCreature(c,D[q.i],skinOf(q.i,q.s),t+q.off,true);c.restore();}}
+ requestAnimationFrame(loop);}
+pmBuild();
+
+/* ---- LUMEN (aventura 3D) y FORO ---- */
+document.body.insertAdjacentHTML('beforeend','<section id="lumenScr" hidden style="position:fixed;inset:0;z-index:840;background:#000"><iframe id="lumenFr" title="Lumen" style="border:0;width:100%;height:100%" allow="fullscreen"></iframe><button type="button" id="lumenX" class="ghost" style="position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2;background:rgba(10,13,22,.8)">✕ Salir de Lumen</button></section>');
+function lumenOpen(){const f=$('lumenFr');f.src='lumen.html';$('lumenScr').hidden=false;try{menuMusic.pause();battleMusic.pause();}catch(e){}setTimeout(()=>f.focus(),400);}
+function lumenClose(){$('lumenScr').hidden=true;$('lumenFr').src='about:blank';if(document.pointerLockElement)document.exitPointerLock();try{syncGameMusic();}catch(e){}}
+$('lumenX').onclick=lumenClose;
+{const _a=applyMode;applyMode=function(){_a();if(mode==='lumen'){$('go').textContent='🌲 LUMEN';['livesOpt','cpuLevelOpt','mapOpt','vBallOpt','vPtsOpt','bossOpt'].forEach(id=>{if($(id))$(id).hidden=true;});}};}
+if(typeof MODE_INFO!=='undefined'){
+ MODE_INFO.lumen={i:'🌲',n:'LUMEN',s:'Aventura 3D estilo Zelda',d:'Explora el Bosque de Aldara: recupera los tres lúmenes, lucha con espada, arco y escudo y derrota al Rey Limo.',a:'#38d6b0',b:'#1f6a3a'};
+ MH.lumen='LUMEN: aventura 3D en tercera persona con historia, espada, arco, escudo, nado y jefe final. Se abre en pantalla completa.';
+ const ord=['story','lumen'].concat(Object.keys(MODE_INFO).filter(k=>k!=='story'&&k!=='lumen'));
+ $('modeCards').innerHTML=ord.map(k=>{const m=MODE_INFO[k];return '<button type="button" class="mc" role="option" data-md="'+k+'" style="--a:'+m.a+';--b:'+m.b+'"><span class="ic" aria-hidden="true">'+m.i+'</span><b>'+m.n+'</b><em>'+m.s+'</em><p>'+m.d+'</p></button>';}).join('');}
+{const row=document.querySelector('#pgHome .hubrow');if(row){
+ const b=document.createElement('button');b.type='button';b.id='hbLumen';b.className='hb story';b.innerHTML='<i aria-hidden="true">🌲</i><span>LUMEN</span>';b.onclick=lumenOpen;row.prepend(b);
+ const f=document.createElement('button');f.type='button';f.id='hbForum';f.className='hb';f.innerHTML='<i aria-hidden="true">💬</i><span>Foro</span>';f.onclick=()=>{if(window.forumOpen)window.forumOpen();};row.appendChild(f);}}
+{const q=document.querySelector('.pm-quick');if(q){const b=document.createElement('button');b.type='button';b.textContent='💬 Foro';b.style.setProperty('--a','#5a8cff');b.style.setProperty('--b','#2a3a8c');b.onclick=()=>{if(window.forumOpen)window.forumOpen();};q.appendChild(b);}}
 
 initEditor();
 requestAnimationFrame(frame);
@@ -5710,6 +5774,137 @@ requestAnimationFrame(frame);
     remove: (id) => workshopCall('admin_delete_custom_character', { p_id: id }),
     list: () => workshopCall('admin_list_custom_characters', {})
   }
+
+  /* ===== FORO (solo cuentas con correo verificado) ===== */
+  const fq = (s) => document.querySelector(s)
+  const fel = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
+  {
+    const st = document.createElement('style')
+    st.textContent = `
+    .forum{position:fixed;inset:0;z-index:850;overflow:auto;background:radial-gradient(60% 50% at 50% 0,#1d2a55,#0b0e1a 70%);padding:max(14px,env(safe-area-inset-top)) 14px 30px;color:var(--fg)}
+    .forum-in{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+    .forum-head{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .forum-head h2{font:700 clamp(22px,4vw,32px) var(--display);margin:0;text-transform:uppercase;flex:1}
+    #forumMsg{min-height:18px}#forumMsg.error{color:var(--p1)}
+    #forumForm{display:flex;flex-direction:column;gap:8px;background:rgba(22,27,38,.92);border:1px solid var(--accent);border-radius:12px;padding:12px}
+    #forumForm input,#forumForm textarea,.fcform input{background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit;width:100%;min-width:0}
+    #forumForm textarea{min-height:110px;resize:vertical}
+    .fpost{background:rgba(22,27,38,.92);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+    .fpost.pin{border-color:var(--accent)}
+    .fpost h3{margin:0;font:700 19px var(--display)}
+    .fmeta{color:var(--mute);font-size:12px}
+    .fbody{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+    .fact{display:flex;gap:8px;flex-wrap:wrap}
+    .fcom{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px}
+    .fc{background:var(--panel2);border-radius:8px;padding:7px 10px;font-size:13px;overflow-wrap:anywhere;position:relative;padding-right:30px}
+    .fc .fx{position:absolute;right:6px;top:5px;background:none;border:0;color:var(--mute);cursor:pointer}
+    .fcform{display:flex;gap:6px}
+    `
+    document.head.appendChild(st)
+  }
+  document.body.insertAdjacentHTML('beforeend', `<section id="forumScr" class="forum" hidden><div class="forum-in">
+    <div class="forum-head"><button type="button" class="back" id="forumBack" aria-label="Cerrar foro">◀</button><h2>Foro de la comunidad</h2><button type="button" class="ghost" id="forumNew" hidden>＋ Nueva publicación</button></div>
+    <div id="forumMsg" class="mh" role="status"></div>
+    <form id="forumForm" hidden><input id="forumTitle" maxlength="120" placeholder="Título (3-120 caracteres)" required><textarea id="forumBody" maxlength="5000" placeholder="Contenido de la publicación" required></textarea>
+      <label class="mh"><input type="checkbox" id="forumPin" style="width:auto"> Fijar arriba</label>
+      <div class="opts"><button type="submit" class="okbtn" style="margin:0">Publicar</button><button type="button" class="ghost" id="forumCancel">Cancelar</button></div></form>
+    <div id="forumList" style="display:flex;flex-direction:column;gap:12px"></div>
+    <button type="button" class="ghost" id="forumMore" hidden>Cargar más</button></div></section>`)
+  let forumAdmin = false
+  let forumOffset = 0
+  const forumCall = async (fn, args) => {
+    const { data, error } = await supabase.rpc(fn, args || {})
+    if (error) throw error
+    return data
+  }
+  const forumSay = (t, err) => { const m = fq('#forumMsg'); m.textContent = t; m.classList.toggle('error', Boolean(err)) }
+  const FORUM_REASONS = {
+    guest: 'El foro es solo para cuentas registradas. Los invitados no pueden entrar: crea una cuenta con tu correo.',
+    unverified: 'Tu correo aún no está verificado. Abre el enlace que te enviamos al registrarte y vuelve a entrar.',
+    login: 'Inicia sesión con tu cuenta para entrar al foro.'
+  }
+  function forumCard (p) {
+    const c = fel('article', 'fpost' + (p.pinned ? ' pin' : ''))
+    c.append(fel('h3', '', (p.pinned ? '📌 ' : '') + p.title), fel('div', 'fmeta', p.author + ' · ' + new Date(p.created_at).toLocaleString()), fel('div', 'fbody', p.body))
+    const act = fel('div', 'fact'), like = fel('button', 'ghost'), com = fel('button', 'ghost')
+    let liked = p.liked, likes = Number(p.likes), ncom = Number(p.comments)
+    const paintLike = () => { like.textContent = (liked ? '❤️ ' : '🤍 ') + likes }
+    paintLike(); com.textContent = '💬 ' + ncom
+    like.onclick = async () => {
+      like.disabled = true
+      try { const r = await forumCall('foro_toggle_like', { p_post: p.id }); liked = r.liked; likes = Number(r.count); paintLike() } catch (e) { forumSay(e.message, true) } finally { like.disabled = false }
+    }
+    const panel = fel('div', 'fcom'), list = fel('div'), form = fel('div', 'fcform'), inp = fel('input'), send = fel('button', 'ghost', 'Enviar')
+    panel.hidden = true; inp.maxLength = 600; inp.placeholder = 'Escribe un comentario...'
+    const row = (r) => {
+      const d = fel('div', 'fc'); d.append(fel('b', '', r.author + ': '), document.createTextNode(r.body))
+      if (r.mine || forumAdmin) {
+        const x = fel('button', 'fx', '✕')
+        x.onclick = async () => { try { await forumCall('foro_delete_comment', { p_id: r.id }); d.remove(); ncom--; com.textContent = '💬 ' + ncom } catch (e) { forumSay(e.message, true) } }
+        d.append(x)
+      }
+      return d
+    }
+    const loadComments = async () => { list.replaceChildren(); for (const r of await forumCall('foro_list_comments', { p_post: p.id })) list.append(row(r)) }
+    send.onclick = async () => {
+      const v = inp.value.trim(); if (!v) return
+      send.disabled = true
+      try { await forumCall('foro_add_comment', { p_post: p.id, p_body: v }); inp.value = ''; ncom++; com.textContent = '💬 ' + ncom; await loadComments() }
+      catch (e) { forumSay(e.message.includes('Too fast') ? 'Espera unos segundos entre comentarios.' : e.message, true) } finally { send.disabled = false }
+    }
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') send.click() })
+    form.append(inp, send); panel.append(list, form)
+    let loaded = false
+    com.onclick = async () => { panel.hidden = !panel.hidden; if (!panel.hidden && !loaded) { loaded = true; try { await loadComments() } catch (e) { forumSay(e.message, true) } } }
+    act.append(like, com)
+    if (forumAdmin) {
+      const del = fel('button', 'ghost', '🗑 Borrar')
+      del.onclick = async () => {
+        if (!del.dataset.arm) { del.dataset.arm = '1'; del.textContent = '¿Seguro? Pulsa otra vez'; return }
+        try { await forumCall('foro_delete_post', { p_id: p.id }); c.remove() } catch (e) { forumSay(e.message, true) }
+      }
+      act.append(del)
+    }
+    c.append(act, panel)
+    return c
+  }
+  async function forumLoad (reset) {
+    if (reset) { forumOffset = 0; fq('#forumList').replaceChildren() }
+    const rows = await forumCall('foro_list_posts', { p_limit: 20, p_offset: forumOffset })
+    for (const p of rows) fq('#forumList').append(forumCard(p))
+    forumOffset += rows.length
+    fq('#forumMore').hidden = rows.length < 20
+    if (!forumOffset) forumSay('Todavía no hay publicaciones.')
+  }
+  window.forumOpen = async () => {
+    fq('#forumScr').hidden = false
+    fq('#forumList').replaceChildren(); fq('#forumNew').hidden = true; fq('#forumForm').hidden = true; fq('#forumMore').hidden = true
+    if (window.currentLogin?.tipo === 'invitado') { forumSay(FORUM_REASONS.guest, true); return }
+    forumSay('Comprobando acceso...')
+    try {
+      const a = await forumCall('foro_access')
+      if (!a.ok) { forumSay(FORUM_REASONS[a.reason] || 'No tienes acceso al foro.', true); return }
+      forumAdmin = Boolean(a.admin); fq('#forumNew').hidden = !forumAdmin
+      forumSay('')
+      await forumLoad(true)
+    } catch (e) {
+      forumSay('No se pudo abrir el foro (¿ejecutaste foro.sql en Supabase?): ' + e.message, true)
+    }
+  }
+  fq('#forumBack').addEventListener('click', () => { fq('#forumScr').hidden = true })
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !fq('#forumScr').hidden) fq('#forumScr').hidden = true })
+  fq('#forumMore').addEventListener('click', () => { forumLoad(false).catch((e) => forumSay(e.message, true)) })
+  fq('#forumNew').addEventListener('click', () => { fq('#forumForm').hidden = !fq('#forumForm').hidden })
+  fq('#forumCancel').addEventListener('click', () => { fq('#forumForm').hidden = true })
+  fq('#forumForm').addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const title = fq('#forumTitle').value.trim(), body = fq('#forumBody').value.trim()
+    if (title.length < 3 || !body) { forumSay('Escribe un título (mínimo 3 caracteres) y el contenido.', true); return }
+    try {
+      await forumCall('foro_create_post', { p_title: title, p_body: body, p_pinned: fq('#forumPin').checked })
+      fq('#forumForm').reset(); fq('#forumForm').hidden = true; forumSay('Publicado.'); await forumLoad(true)
+    } catch (e) { forumSay('No se pudo publicar: ' + e.message, true) }
+  })
 
   async function restoreSession() {
     await initializeWebsiteBlockStatus()
